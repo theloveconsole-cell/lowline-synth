@@ -81,7 +81,7 @@
   <input type="text" id="nameInput" placeholder="Module name (optional)" autocomplete="off" maxlength="60" aria-label="Module name">
   <button id="plugBtn">Plug In</button>
   <span class="sep"></span>
-  <button id="resetBtn" class="danger" title="Restore the default two modules">Reset Rack</button>
+  <button id="resetBtn" class="danger" title="Restore the default four modules">Reset Rack</button>
 </div>
 
 <div class="bar" id="transport">
@@ -134,10 +134,13 @@
 
 <script>
 "use strict";
-const STORE_KEY = "master-desk-rack-v1";
+const STORE_KEY = "master-desk-rack-v2";
+const LEGACY_STORE_KEY = "master-desk-rack-v1";
 const DEFAULT_MODULES = [
   { name: "Lowline Mono Synth", url: "./lowline_synth.html" },
-  { name: "Drumline Drum Machine", url: "./drumline.html" }
+  { name: "Drumline Drum Machine", url: "./drumline.html" },
+  { name: "Choirline 12-Bit Choir", url: "./choirline.html" },
+  { name: "Micline 12-Bit Mic Sampler", url: "./micline.html" }
 ];
 const SIZES = ["compact", "tall", "collapsed"];
 
@@ -158,26 +161,62 @@ function clampBpm(v, fallback) {
   return Math.max(40, Math.min(300, n));
 }
 
+function moduleFileName(url) {
+  const s = String(url || "").trim();
+  try {
+    const u = new URL(s, "https://master-desk.invalid/");
+    const parts = u.pathname.split("/").filter(Boolean);
+    return (parts.pop() || "").toLowerCase();
+  } catch (e) {
+    return s.replace(/^\.\//, "").split("/").pop().toLowerCase();
+  }
+}
+
+function appendMissingDefaults(mods, fileNames) {
+  fileNames.forEach(fileName => {
+    if (mods.some(m => moduleFileName(m.url) === fileName)) return;
+    const def = DEFAULT_MODULES.find(m => moduleFileName(m.url) === fileName);
+    if (!def) return;
+    mods.push({ id: uid(), name: def.name, url: def.url, muted: false, size: "compact" });
+  });
+  return mods;
+}
+
+function parseSavedState(raw) {
+  const s = JSON.parse(raw);
+  if (!s || !Array.isArray(s.modules)) return null;
+  const mods = [];
+  s.modules.forEach(m => {
+    if (!m || typeof m.url !== "string") return;
+    const url = validateUrl(m.url);
+    if (!url) return;
+    mods.push({
+      id: typeof m.id === "string" ? m.id : uid(),
+      name: (typeof m.name === "string" && m.name.trim()) ? m.name.trim().slice(0, 60) : nameFromUrl(url),
+      url: url,
+      muted: !!m.muted,
+      size: SIZES.indexOf(m.size) >= 0 ? m.size : "compact"
+    });
+  });
+  return { tempo: clampBpm(s.tempo, 112), layout: s.layout === "stack" ? "stack" : "grid", modules: mods };
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (!raw) return defaults();
-    const s = JSON.parse(raw);
-    if (!s || !Array.isArray(s.modules)) return defaults();
-    const mods = [];
-    s.modules.forEach(m => {
-      if (!m || typeof m.url !== "string") return;
-      const url = validateUrl(m.url);
-      if (!url) return;
-      mods.push({
-        id: typeof m.id === "string" ? m.id : uid(),
-        name: (typeof m.name === "string" && m.name.trim()) ? m.name.trim().slice(0, 60) : nameFromUrl(url),
-        url: url,
-        muted: !!m.muted,
-        size: SIZES.indexOf(m.size) >= 0 ? m.size : "compact"
-      });
-    });
-    return { tempo: clampBpm(s.tempo, 112), layout: s.layout === "stack" ? "stack" : "grid", modules: mods };
+    if (raw) {
+      const parsed = parseSavedState(raw);
+      if (parsed) return parsed;
+    }
+    const legacy = localStorage.getItem(LEGACY_STORE_KEY);
+    if (legacy) {
+      const parsed = parseSavedState(legacy);
+      if (parsed) {
+        parsed.modules = appendMissingDefaults(parsed.modules, ["choirline.html", "micline.html"]);
+        return parsed;
+      }
+    }
+    return defaults();
   } catch (e) { return defaults(); }
 }
 
@@ -428,7 +467,7 @@ function resetRack() {
   setTransportButtons();
   saveState();
   render();
-  status("Rack reset to the default Lowline + Drumline modules");
+  status("Rack reset to the default Lowline, Drumline, Choirline, and Micline modules");
 }
 
 /* ---------- transport ---------- */
@@ -489,6 +528,7 @@ document.getElementById("layoutStack").addEventListener("click", () => setLayout
 
 tempoSlider.value = String(state.tempo);
 tempoNum.value = String(state.tempo);
+saveState();
 render();
 status(state.modules.length + " module" + (state.modules.length === 1 ? "" : "s") + " in the rack \u00b7 " + state.tempo + " BPM");
 </script>
