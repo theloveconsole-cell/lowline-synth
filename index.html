@@ -312,7 +312,7 @@ function buildBay(mod, idx) {
   const iframe = document.createElement("iframe");
   iframe.src = mod.url;
   iframe.title = mod.name;
-  iframe.setAttribute("allow", "autoplay; midi");
+  iframe.setAttribute("allow", "autoplay; midi; microphone");
   iframe.addEventListener("load", () => {
     // Only sync if this iframe is still the live one for the module.
     if (frames[mod.id] === iframe) setTimeout(() => { if (frames[mod.id] === iframe) syncFrame(mod); }, 50);

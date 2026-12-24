@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Choirline 12-Bit Lo-Fi Choir</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { background:#1a1a2e; color:#e0e0e0; font-family:Georgia,serif; display:flex; flex-direction:column; align-items:center; min-height:100vh; padding:20px; }
+  h1 { font-size:1.4rem; letter-spacing:3px; margin-bottom:4px; color:#c9a227; }
+  .sub { font-size:0.85rem; color:#888; margin-bottom:18px; text-align:center; }
+  button { font-family:Georgia,serif; background:#16213e; border:1px solid #c9a227; color:#e0e0e0; padding:8px 14px; border-radius:6px; cursor:pointer; font-size:0.9rem; transition:all .15s; }
+  button:hover:not(:disabled) { background:#0f3460; }
+  button:disabled { opacity:.35; cursor:default; }
+  button.active { background:#c9a227; color:#1a1a2e; font-weight:bold; }
+  .panel { width:100%; max-width:900px; }
+  #presets { display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; justify-content:center; }
+  button.preset { padding:10px 18px; font-size:0.95rem; }
+  .box { background:#16213e; border:1px solid #2a3558; border-radius:8px; padding:12px; margin-bottom:14px; }
+  .box h2 { font-size:0.75rem; letter-spacing:2px; color:#c9a227; font-weight:normal; margin-bottom:8px; text-align:center; }
+  #keybox { background:#0f3460; border-color:#c9a227; }
+  .keyrow { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px 16px; }
+  #keyReadout { font-size:1.6rem; color:#c9a227; min-width:170px; text-align:center; letter-spacing:1px; }
+  #keyFader { width:min(420px, 90vw); height:28px; }
+  .keynames { display:flex; justify-content:space-between; width:min(420px, 90vw); font-size:0.68rem; color:#9aa; margin:2px auto 0; }
+  .keynames span { width:1.6em; text-align:center; }
+  .keynames span.cur { color:#c9a227; font-weight:bold; }
+  input[type=range] { accent-color:#c9a227; }
+  .seg { display:flex; }
+  .seg button { border-radius:0; }
+  .seg button:first-child { border-radius:6px 0 0 6px; }
+  .seg button:last-child { border-radius:0 6px 6px 0; border-left:none; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:10px 18px; }
+  .ctl { display:flex; align-items:center; gap:8px; }
+  .ctl label { font-size:0.8rem; color:#c9a227; letter-spacing:1px; min-width:92px; }
+  .ctl input[type=range] { flex:1; min-width:80px; }
+  .ctl .val { font-size:0.78rem; color:#e0e0e0; min-width:58px; text-align:right; font-variant-numeric:tabular-nums; }
+  .grwrap { display:flex; align-items:center; gap:8px; grid-column:1 / -1; }
+  .grwrap label { font-size:0.8rem; color:#c9a227; letter-spacing:1px; min-width:92px; }
+  #grMeter { flex:1; height:14px; background:#1a1a2e; border:1px solid #2a3558; border-radius:4px; overflow:hidden; position:relative; }
+  #grBar { position:absolute; right:0; top:0; bottom:0; width:0%; background:linear-gradient(90deg, #c9a227, #d9534f); transition:width .05s linear; }
+  #grVal { font-size:0.78rem; min-width:58px; text-align:right; font-variant-numeric:tabular-nums; }
+  #pads { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; }
+  .padcard { background:#16213e; border:1px solid #2a3558; border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:8px; min-width:0; }
+  .pad { position:relative; background:#16213e; border:1px solid #c9a227; border-radius:8px; min-height:118px; display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer; user-select:none; -webkit-user-select:none; touch-action:none; transition:background .08s, transform .05s; padding:8px 4px; text-align:center; gap:3px; }
+  .pad:hover { background:#0f3460; }
+  .pad.down { background:#c9a227; color:#1a1a2e; transform:translateY(1px); }
+  .pad.held { background:#0f3460; box-shadow:0 0 0 2px #4a9 inset, 0 0 10px #4a9; }
+  .pad .prole { font-size:0.72rem; letter-spacing:1px; color:#9aa; text-transform:uppercase; }
+  .pad .pchord { font-size:1.25rem; color:#c9a227; }
+  .pad .pnotes { font-size:0.78rem; color:#e0e0e0; }
+  .pad .pkeys { display:flex; gap:6px; margin-top:4px; }
+  .pad .pkey { font-size:0.78rem; color:#c9a227; border:1px solid #c9a227; border-radius:4px; padding:0 7px; }
+  .pad .phold { display:none; font-size:0.65rem; letter-spacing:1px; color:#4a9; }
+  .pad.held .phold { display:block; }
+  .pad.down .prole, .pad.down .pchord, .pad.down .pnotes, .pad.down .pkey { color:#1a1a2e; border-color:#1a1a2e; }
+  .ptune { display:flex; align-items:center; gap:6px; font-size:0.75rem; }
+  .ptune .tl { color:#c9a227; letter-spacing:1px; }
+  .ptune button { padding:2px 9px; font-size:0.9rem; }
+  .ptune .octv { min-width:22px; text-align:center; }
+  .ptune input[type=range] { flex:1; min-width:40px; }
+  .ptune .centsv { min-width:52px; text-align:right; font-variant-numeric:tabular-nums; }
+  .hint { margin-top:6px; font-size:0.8rem; color:#666; text-align:center; line-height:1.5; }
+  #status { margin-top:8px; font-size:0.75rem; color:#4a9; min-height:1.2em; text-align:center; }
+  #status.err { color:#e07a7a; }
+  @media (max-width: 700px) {
+    body { padding:14px 10px; }
+    #pads { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .pad { min-height:100px; }
+  }
+</style>
+</head>
+<body>
+<h1>CHOIRLINE</h1>
+<div class="sub">Lo-Fi Detuned Choir &middot; 12-Bit Vintage Sampler &middot; Formant &middot; Tape Saturation &middot; Abrasive High-End &middot; Heavy Comp</div>
+
+<div id="presets">
+  <button class="preset active" data-p="aah">AAH</button>
+  <button class="preset" data-p="ooh">OOH</button>
+  <button class="preset" data-p="eeh">EEH</button>
+  <button class="preset" data-p="grit">GRIT</button>
+</div>
+
+<div class="panel">
+  <div class="box" id="keybox">
+    <h2>KEY SIGNATURE / PITCH FADER</h2>
+    <div class="keyrow">
+      <div id="keyReadout">A minor</div>
+      <div>
+        <input type="range" id="keyFader" min="0" max="11" step="1" value="9" aria-label="Key signature">
+        <div class="keynames" id="keynames"></div>
+      </div>
+      <div class="seg" id="modeSeg">
+        <button data-m="minor" class="active">Minor</button>
+        <button data-m="major">Major</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="box">
+    <h2>CHOIR &amp; TAPE CONTROLS</h2>
+    <div class="controls">
+      <div class="ctl"><label>DETUNE</label><input type="range" id="detune" min="0" max="65" step="1" value="32"><span class="val" id="detuneV">32 &cent;</span></div>
+      <div class="ctl"><label>WOBBLE DEPTH</label><input type="range" id="wDepth" min="0" max="100" step="1" value="35"><span class="val" id="wDepthV">35%</span></div>
+      <div class="ctl"><label>WOBBLE RATE</label><input type="range" id="wRate" min="0.1" max="8" step="0.1" value="1.2"><span class="val" id="wRateV">1.2 Hz</span></div>
+      <div class="ctl"><label>BIT DEPTH</label><input type="range" id="bits" min="4" max="16" step="1" value="12"><span class="val" id="bitsV">12-bit</span></div>
+      <div class="ctl"><label>TAPE SAT</label><input type="range" id="tape" min="0" max="100" step="1" value="45"><span class="val" id="tapeV">45%</span></div>
+      <div class="ctl"><label>ABRASION</label><input type="range" id="abrasion" min="0" max="100" step="1" value="70"><span class="val" id="abrasionV">70%</span></div>
+      <div class="ctl"><label>COMP</label><input type="range" id="comp" min="0" max="100" step="1" value="85"><span class="val" id="compV">85%</span></div>
+      <div class="ctl"><label>ATTACK</label><input type="range" id="attack" min="0.005" max="3" step="0.005" value="0.18"><span class="val" id="attackV">0.18 s</span></div>
+      <div class="ctl"><label>RELEASE</label><input type="range" id="release" min="0.05" max="5" step="0.01" value="0.55"><span class="val" id="releaseV">0.55 s</span></div>
+      <div class="ctl"><label>MODE</label><div class="seg" id="polySeg"><button data-v="mono">Mono</button><button data-v="poly" class="active">Poly</button></div>
+        <div class="seg" id="holdSeg" style="margin-left:6px"><button data-v="off" class="active">Hold Off</button><button data-v="on">Hold / Drone</button></div></div>
+      <div class="grwrap"><label>GR METER</label><div id="grMeter"><div id="grBar"></div></div><span id="grVal">0.0 dB</span></div>
+    </div>
+  </div>
+
+  <div id="pads"></div>
+  <div class="hint">Tap a pad, or press <b>1 2 3 / 4 5 6</b> or <b>A S D / F G H</b>. Hold / Drone latches pads so they keep singing &mdash; tap a latched pad again to release it.</div>
+  <div id="status"></div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   CHOIRLINE - 12-bit lo-fi detuned Mellotron-style choir, 6 chord pads
+   Signal chain:
+     voices (6 detuned osc each + drift) -> voice bus -> 3-band formant bank
+     -> 12-bit sampler stage (sample-rate hold + stepped quantizer)
+     -> tape saturation (+ hiss) -> abrasive high end (shelf + grit + breath)
+     -> heavy compressor (GR meter) -> makeup -> soft limiter -> master -> out
+   ===================================================================== */
+const AC = window.AudioContext || window.webkitAudioContext;
+const KEYS = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+const LETTERS = ["C","D","E","F","G","A","B"];
+const LETTER_PC = [0,2,4,5,7,9,11];
+const ACC = { "":0, "#":1, "b":-1 };
+
+const PADS = [
+  { role:"Root Drone",        num:"1", letter:"A", minor:[0,7],        major:[0,7],        octs:[3,3] },
+  { role:"Dark Minor",        num:"2", letter:"S", minor:[0,3,7],      major:[0,4,7] },
+  { role:"Minor 7th",         num:"3", letter:"D", minor:[0,3,7,10],   major:[0,4,7,11] },
+  { role:"Sub Fifth",         num:"4", letter:"F", minor:[-7,0,8],     major:[-7,0,9],     octs:[2,3,3] },
+  { role:"Suspended Tension", num:"5", letter:"G", minor:[7,12,14],    major:[7,12,14],    octs:[3,4,4] },
+  { role:"High Haunted Octave", num:"6", letter:"H", minor:[12,15,19], major:[12,16,19],   octs:[4,4,4] }
+];
+
+const VOWELS = {
+  aah:  { f:[700, 1150, 2600], q:[7, 9, 10],  g:[1.0, 0.55, 0.30], drive:1.0, label:"AAH \u00b7 dark cathedral choir" },
+  ooh:  { f:[320, 800, 2300],  q:[9, 10, 11], g:[1.0, 0.40, 0.16], drive:1.0, label:"OOH \u00b7 haunted hollow choir" },
+  eeh:  { f:[290, 2250, 3100], q:[9, 11, 12], g:[0.8, 0.85, 0.55], drive:1.2, label:"EEH \u00b7 cutting metallic choir" },
+  grit: { f:[560, 1750, 3400], q:[5, 6, 6],   g:[0.9, 0.80, 0.70], drive:2.2, label:"GRIT \u00b7 aggressive distorted vocal pad" }
+};
+
+// oscillator stack: [type, spread position (-1..1), level]
+const STACK = [
+  ["sawtooth", -1.0, 0.55],
+  ["sawtooth",  1.0, 0.55],
+  ["triangle", -0.5, 0.70],
+  ["triangle",  0.5, 0.70],
+  ["square",   -0.8, 0.18],
+  ["sawtooth",  0.15, 0.45]
+];
+const MAX_PAD_VOICES = 6;   // polyphony: up to 6 pad voices
+
+const state = {
+  preset:"aah", key:9, mode:"minor",
+  detune:32, wDepth:35, wRate:1.2, bits:12, tape:45, abrasion:70, comp:85,
+  attack:0.18, release:0.55, poly:true, hold:false,
+  padOct:[0,0,0,0,0,0], padCents:[0,0,0,0,0,0],
+  deskMuted:false, deskBpm:null
+};
+
+let ctx = null, eng = null, noiseBuf = null;
+const activePads = new Map();   // padIndex -> pad voice
+const keyHeld = new Set();      // pad indices currently held by pointer/keyboard
+
+/* ---------------- music helpers ---------------- */
+function tonicMidi() { return 48 + state.key; }
+function padIntervals(i) { return state.mode === "minor" ? PADS[i].minor : PADS[i].major; }
+function padMidis(i) {
+  const base = tonicMidi() + 12 * state.padOct[i];
+  return padIntervals(i).map(iv => base + iv);
+}
+function midiFreq(m, cents) { return 440 * Math.pow(2, (m - 69) / 12) * Math.pow(2, (cents || 0) / 1200); }
+function spellFromRoot(rootPc, semis) {
+  const pc = ((rootPc + semis) % 12 + 12) % 12;
+  const li = LETTERS.indexOf(KEYS[rootPc][0]);
+  const deg = ((semis % 12) + 12) % 12;
+  const steps = { 0:0, 2:1, 3:2, 4:2, 5:3, 7:4, 8:5, 9:5, 10:6 }[deg];
+  if (steps === undefined) return KEYS[pc];
+  const letter = LETTERS[(li + steps) % 7];
+  let diff = pc - LETTER_PC[LETTERS.indexOf(letter)];
+  if (diff > 6) diff -= 12; if (diff < -6) diff += 12;
+  if (diff === 0) return letter;
+  if (diff === 1) return letter + "#";
+  if (diff === -1) return letter + "b";
+  return KEYS[pc];
+}
+function noteName(i, semis, octHint) {
+  const name = spellFromRoot(state.key, semis);
+  const midi = tonicMidi() + 12 * state.padOct[i] + semis;
+  return name + (Math.floor(midi / 12) - 1);
+}
+function padChordLabel(i) {
+  const k = KEYS[state.key], min = state.mode === "minor";
+  const s5 = spellFromRoot(state.key, 7);
+  switch (i) {
+    case 0: return k + " Drone";
+    case 1: return min ? k + "m" : k;
+    case 2: return min ? k + "m7" : k + "maj7";
+    case 3: { const sub = spellFromRoot(state.key, 5); return sub + (min ? "m" : "") + " / " + k; }
+    case 4: return s5 + "sus4";
+    case 5: return k + (min ? "m" : "") + " (8va)";
+  }
+  return k;
+}
+function padNotesLabel(i) {
+  return padIntervals(i).map(s => noteName(i, s)).join(" + ");
+}
+
+/* ---------------- curves ---------------- */
+function quantCurve(bits) {
+  const n = 4096, c = new Float32Array(n);
+  const levels = Math.pow(2, bits - 1);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    c[i] = Math.round(x * levels) / levels;
+  }
+  return c;
+}
+function tapeCurve(amount) {
+  const n = 2048, c = new Float32Array(n);
+  const drive = 1 + amount * 7;
+  const norm = Math.tanh(drive * 1.08);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    const y = Math.tanh(drive * (x + 0.08 * x * x)) / norm;  // asymmetric -> even harmonics
+    c[i] = x * (1 - amount) + y * amount;
+  }
+  return c;
+}
+function gritCurve(amount, extra) {
+  const n = 2048, c = new Float32Array(n);
+  const drive = 1 + amount * 9 * (extra || 1);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    const y = x >= 0 ? Math.tanh(drive * x * 1.15) : Math.tanh(drive * x * 0.8) * 0.92;
+    c[i] = x * (1 - amount * 0.85) + y * amount * 0.85;
+  }
+  return c;
+}
+function limiterCurve() {
+  const n = 2048, c = new Float32Array(n), th = 0.8;
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x);
+    const y = a <= th ? a : th + (1 - th) * Math.tanh((a - th) / (1 - th));
+    c[i] = Math.sign(x) * Math.min(y, 0.98);
+  }
+  return c;
+}
+function holdFactor(bits) { return Math.max(1, Math.round(1 + (16 - bits) * 0.375)); }
+
+const WORKLET_SRC = [
+  "class SamplerHold extends AudioWorkletProcessor {",
+  "  static get parameterDescriptors(){ return [{name:'hold', defaultValue:2, minValue:1, maxValue:16, automationRate:'k-rate'}]; }",
+  "  constructor(){ super(); this.held=[0,0]; this.count=0; }",
+  "  process(inputs, outputs, params){",
+  "    const inp = inputs[0], out = outputs[0];",
+  "    if (!out || !out.length) return true;",
+  "    const h = Math.max(1, Math.round(params.hold[0]));",
+  "    const n = out[0].length;",
+  "    for (let i = 0; i < n; i++) {",
+  "      if (this.count <= 0) { for (let ch = 0; ch < out.length; ch++) { const s = inp[ch] || inp[0]; this.held[ch] = s ? s[i] : 0; } this.count = h; }",
+  "      for (let ch = 0; ch < out.length; ch++) out[ch][i] = this.held[ch];",
+  "      this.count--;",
+  "    }",
+  "    return true;",
+  "  }",
+  "}",
+  "registerProcessor('choirline-sampler-hold', SamplerHold);"
+].join("\n");
+
+function makeNoise(c) {
+  const len = Math.floor(c.sampleRate * 2.5);
+  const b = c.createBuffer(1, len, c.sampleRate);
+  const d = b.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = 0.6 * last + 0.4 * w; d[i] = w * 0.7 + last * 0.3; }
+  return b;
+}
+
+/* ---------------- engine ---------------- */
+function buildEngine(c) {
+  const E = { c, worklet:false };
+  E.voiceBus = c.createGain(); E.voiceBus.gain.value = 0.45;
+
+  // formant bank: 3 parallel resonant bandpasses
+  E.formantOut = c.createGain();
+  E.formants = [0,1,2].map(() => { const f = c.createBiquadFilter(); f.type = "bandpass"; E.voiceBus.connect(f); return f; });
+  E.formantGains = [0,1,2].map(() => { const g = c.createGain(); E.formantOut.connect(g); return g; });
+  E.formants.forEach((f, i) => f.connect(E.formantGains[i]));
+  E.formantSum = c.createGain(); E.formantSum.gain.value = 1.6;
+  E.formantGains.forEach(g => g.connect(E.formantSum));
+  // a touch of the dry source keeps the body of low notes
+  E.dryBody = c.createBiquadFilter(); E.dryBody.type = "lowpass"; E.dryBody.frequency.value = 900;
+  E.dryBodyG = c.createGain(); E.dryBodyG.gain.value = 0.25;
+  E.voiceBus.connect(E.dryBody); E.dryBody.connect(E.dryBodyG); E.dryBodyG.connect(E.formantSum);
+
+  // 12-bit sampler stage: sample-rate hold (aliasing) -> stepped quantizer
+  E.samplerIn = c.createGain();
+  E.formantSum.connect(E.samplerIn);
+  E.quant = c.createWaveShaper(); E.quant.curve = quantCurve(state.bits);
+  E.samplerOut = c.createGain();
+  E.quant.connect(E.samplerOut);
+  E.hold = null;
+  E.samplerIn.connect(E.quant); // replaced by hold node when the worklet loads
+  const loadHold = () => {
+    try {
+      E.hold = new AudioWorkletNode(c, "choirline-sampler-hold", { numberOfInputs:1, numberOfOutputs:1, outputChannelCount:[2] });
+      E.samplerIn.disconnect();
+      E.samplerIn.connect(E.hold); E.hold.connect(E.quant);
+      E.worklet = true;
+      applyBits(E);
+    } catch (e) { E.worklet = false; }
+  };
+  if (c.audioWorklet && window.AudioWorkletNode) {
+    if (E.__registered) loadHold();
+    else {
+      const dataUrl = "data:application/javascript;charset=utf-8," + encodeURIComponent(WORKLET_SRC);
+      c.audioWorklet.addModule(dataUrl).then(loadHold).catch(() => {
+        try {
+          const url = URL.createObjectURL(new Blob([WORKLET_SRC], { type:"application/javascript" }));
+          c.audioWorklet.addModule(url).then(() => { URL.revokeObjectURL(url); loadHold(); })
+            .catch(() => { try { URL.revokeObjectURL(url); } catch (e) {} });
+        } catch (e) {}
+      });
+    }
+  }
+
+  // tape saturation + hiss
+  E.tapeDrive = c.createGain();
+  E.tapeShaper = c.createWaveShaper(); E.tapeShaper.oversample = "2x"; E.tapeShaper.curve = tapeCurve(state.tape / 100);
+  E.tapeTone = c.createBiquadFilter(); E.tapeTone.type = "lowpass"; E.tapeTone.frequency.value = 9500; E.tapeTone.Q.value = 0.5;
+  E.samplerOut.connect(E.tapeDrive); E.tapeDrive.connect(E.tapeShaper); E.tapeShaper.connect(E.tapeTone);
+  if (!noiseBuf || noiseBuf.sampleRate !== c.sampleRate) noiseBuf = makeNoise(c);
+  E.hiss = c.createBufferSource(); E.hiss.buffer = noiseBuf; E.hiss.loop = true;
+  E.hissBP = c.createBiquadFilter(); E.hissBP.type = "bandpass"; E.hissBP.frequency.value = 3200; E.hissBP.Q.value = 0.6;
+  E.hissG = c.createGain(); E.hissG.gain.value = 0;
+  E.hiss.connect(E.hissBP); E.hissBP.connect(E.hissG);
+  E.tapeTone.connect(E.hissG); // hiss follows signal a little (only audible while choir sounds)
+  E.noiseGate = c.createGain(); E.noiseGate.gain.value = 0;
+  E.hissOut = c.createGain();
+  E.tapeTone.connect(E.hissOut); E.hissG.connect(E.noiseGate); E.noiseGate.connect(E.hissOut);
+  E.hiss.start(0);
+
+  // abrasive high end: high-shelf boost + asymmetric grit (parallel) + breath noise
+  E.shelf = c.createBiquadFilter(); E.shelf.type = "highshelf"; E.shelf.frequency.value = 4200;
+  E.hissOut.connect(E.shelf);
+  E.abrSum = c.createGain();
+  E.shelf.connect(E.abrSum);
+  E.gritHP = c.createBiquadFilter(); E.gritHP.type = "highpass"; E.gritHP.frequency.value = 1800;
+  E.gritShaper = c.createWaveShaper(); E.gritShaper.oversample = "2x";
+  E.gritG = c.createGain(); E.gritG.gain.value = 0;
+  E.shelf.connect(E.gritHP); E.gritHP.connect(E.gritShaper); E.gritShaper.connect(E.gritG); E.gritG.connect(E.abrSum);
+  E.breath = c.createBufferSource(); E.breath.buffer = noiseBuf; E.breath.loop = true; E.breath.playbackRate.value = 1.013;
+  E.breathBP = c.createBiquadFilter(); E.breathBP.type = "bandpass"; E.breathBP.frequency.value = 5200; E.breathBP.Q.value = 1.1;
+  E.breathG = c.createGain(); E.breathG.gain.value = 0;
+  E.breath.connect(E.breathBP); E.breathBP.connect(E.breathG);
+  E.shelf.connect(E.breathG);
+  E.breathGate = c.createGain(); E.breathGate.gain.value = 0;
+  E.breathG.connect(E.breathGate); E.breathGate.connect(E.abrSum);
+  E.activity = 0;
+  E.breath.start(0);
+
+  // heavy compression + makeup
+  E.comp = c.createDynamicsCompressor();
+  E.comp.knee.value = 6; E.comp.attack.value = 0.003; E.comp.release.value = 0.18;
+  E.abrSum.connect(E.comp);
+  E.makeup = c.createGain();
+  E.comp.connect(E.makeup);
+
+  // soft limiter
+  E.limiter = c.createWaveShaper(); E.limiter.curve = limiterCurve();
+  E.makeup.connect(E.limiter);
+
+  // master output (desk mute)
+  E.master = c.createGain(); E.master.gain.value = state.deskMuted ? 0 : 0.9;
+  E.limiter.connect(E.master); E.master.connect(c.destination);
+
+  // wow & flutter: slow wow + faster flutter, both in cents, to every oscillator detune
+  E.wow = c.createOscillator(); E.wow.type = "sine";
+  E.flutter = c.createOscillator(); E.flutter.type = "sine";
+  E.wowG = c.createGain(); E.flutterG = c.createGain();
+  E.wowBus = c.createGain();
+  E.wow.connect(E.wowG); E.flutter.connect(E.flutterG);
+  E.wowG.connect(E.wowBus); E.flutterG.connect(E.wowBus);
+  E.wow.start(0); E.flutter.start(0);
+
+  applyAll(E);
+  return E;
+}
+
+function applyPreset(E) {
+  const v = VOWELS[state.preset], t = E.c.currentTime;
+  for (let i = 0; i < 3; i++) {
+    E.formants[i].frequency.setTargetAtTime(v.f[i], t, 0.03);
+    E.formants[i].Q.setTargetAtTime(v.q[i], t, 0.03);
+    E.formantGains[i].gain.setTargetAtTime(v.g[i], t, 0.03);
+  }
+  E.gritShaper.curve = gritCurve(state.abrasion / 100, v.drive);
+}
+function applyBits(E) {
+  E.quant.curve = quantCurve(state.bits);
+  if (E.hold) E.hold.parameters.get("hold").setTargetAtTime(holdFactor(state.bits), E.c.currentTime, 0.01);
+}
+function applyTape(E) {
+  const a = state.tape / 100;
+  E.tapeShaper.curve = tapeCurve(a);
+  E.tapeDrive.gain.setTargetAtTime(1 + a * 1.5, E.c.currentTime, 0.02);
+  E.hissG.gain.setTargetAtTime(0.004 + a * 0.02, E.c.currentTime, 0.05);
+}
+function applyAbrasion(E) {
+  const a = state.abrasion / 100, t = E.c.currentTime;
+  E.shelf.gain.setTargetAtTime(a * 14, t, 0.03);
+  E.gritShaper.curve = gritCurve(a, VOWELS[state.preset].drive);
+  E.gritG.gain.setTargetAtTime(a * 0.55, t, 0.03);
+  E.breathG.gain.setTargetAtTime(a * 0.035, t, 0.05);
+}
+function applyComp(E) {
+  const a = state.comp / 100, t = E.c.currentTime;
+  E.comp.threshold.setTargetAtTime(-6 + a * (-42 + 6), t, 0.02);   // -6 .. -42 dB
+  E.comp.ratio.setTargetAtTime(1.5 + a * (20 - 1.5), t, 0.02);     // 1.5:1 .. 20:1
+  E.makeup.gain.setTargetAtTime(1 + a * 3.2, t, 0.02);
+}
+function applyWobble(E) {
+  const t = E.c.currentTime, d = state.wDepth / 100;
+  E.wow.frequency.setTargetAtTime(state.wRate * 0.45, t, 0.05);
+  E.flutter.frequency.setTargetAtTime(state.wRate * 4.7, t, 0.05);
+  E.wowG.gain.setTargetAtTime(d * 38, t, 0.05);      // cents
+  E.flutterG.gain.setTargetAtTime(d * 9, t, 0.05);
+}
+function applyAll(E) { applyPreset(E); applyBits(E); applyTape(E); applyAbrasion(E); applyComp(E); applyWobble(E); }
+
+function ensureAudio() {
+  if (!ctx) {
+    ctx = new AC();
+    eng = buildEngine(ctx);
+    startMeter();
+  }
+  if (ctx.state === "suspended") ctx.resume();
+}
+
+/* ---------------- voices ---------------- */
+function makeNote(E, padIdx, midi, t) {
+  const c = E.c;
+  const out = c.createGain(); out.gain.value = 1;
+  const nodes = [], oscs = [];
+  const cents = state.padCents[padIdx];
+  STACK.forEach(([type, pos, lvl], k) => {
+    const o = c.createOscillator();
+    o.type = type;
+    o.frequency.value = midiFreq(midi);
+    o.detune.value = cents + pos * state.detune;
+    const g = c.createGain(); g.gain.value = lvl;
+    o.connect(g); g.connect(out);
+    E.wowBus.connect(o.detune);
+    // slow per-oscillator tape drift
+    const d = c.createOscillator(); d.type = "sine";
+    d.frequency.value = 0.07 + Math.random() * 0.2;
+    const dg = c.createGain(); dg.gain.value = 2 + Math.random() * 4;
+    d.connect(dg); dg.connect(o.detune);
+    o.start(t); d.start(t + Math.random() * 0.05);
+    oscs.push({ o, pos });
+    nodes.push(o, d, g, dg);
+  });
+  return { out, oscs, nodes, padIdx, midi };
+}
+function updateNoteTuning(n) {
+  const c = eng.c, t = c.currentTime;
+  const f = midiFreq(n.midi);
+  const cents = state.padCents[n.padIdx];
+  n.oscs.forEach(({ o, pos }) => {
+    o.frequency.setTargetAtTime(f, t, 0.02);
+    o.detune.setTargetAtTime(cents + pos * state.detune, t, 0.02);
+  });
+}
+function refreshTuning(padIdx) {
+  activePads.forEach((pv, i) => {
+    if (padIdx !== undefined && i !== padIdx) return;
+    const ms = padMidis(i);
+    pv.notes.forEach((n, k) => { n.midi = ms[k]; updateNoteTuning(n); });
+  });
+}
+
+function startPad(i) {
+  ensureAudio();
+  if (activePads.has(i)) {
+    const pv = activePads.get(i);
+    if (pv.released) { /* retrigger a releasing pad */ stopPadNodes(pv); activePads.delete(i); }
+    else return;
+  }
+  if (!state.poly) { [...activePads.keys()].forEach(k => releasePad(k, true)); }
+  if (activePads.size >= MAX_PAD_VOICES) {
+    const oldest = [...activePads.entries()].sort((a, b) => a[1].t0 - b[1].t0)[0];
+    if (oldest) { stopPadNodes(oldest[1]); activePads.delete(oldest[0]); }
+  }
+  const c = ctx, t = c.currentTime;
+  const env = c.createGain(); env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(1 / Math.sqrt(padMidis(i).length) * 1.2, t + Math.max(0.005, state.attack));
+  env.connect(eng.voiceBus);
+  const notes = padMidis(i).map(m => { const n = makeNote(eng, i, m, t); n.out.connect(env); return n; });
+  activePads.set(i, { env, notes, t0: t, released:false, latched:false, timer:null });
+  updatePadUI();
+  status("Pad " + PADS[i].num + " \u00b7 " + padChordLabel(i) + " \u00b7 " + padNotesLabel(i) + " \u00b7 " + VOWELS[state.preset].label);
+}
+function updateNoiseGate() {
+  if (!eng) return;
+  let sounding = false;
+  activePads.forEach(pv => { sounding = true; });
+  const t = ctx.currentTime;
+  const target = sounding ? 1 : 0;
+  if (target === eng.activity) return;
+  eng.activity = target;
+  const tc = target ? 0.03 : Math.max(0.05, state.release / 3);
+  [eng.noiseGate, eng.breathGate].forEach(g => { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(target, t, tc); });
+}
+function stopPadNodes(pv) {
+  if (pv.timer) clearTimeout(pv.timer);
+  pv.notes.forEach(n => n.nodes.forEach(x => { try { if (x.stop) x.stop(); } catch (e) {} try { x.disconnect(); } catch (e) {} }));
+  try { pv.env.disconnect(); } catch (e) {}
+}
+function releasePad(i, force) {
+  const pv = activePads.get(i);
+  if (!pv || pv.released) return;
+  if (!force && state.hold) { pv.latched = true; updatePadUI(); return; }
+  pv.released = true; pv.latched = false;
+  const t = ctx.currentTime, r = Math.max(0.02, state.release);
+  pv.env.gain.cancelScheduledValues(t);
+  pv.env.gain.setTargetAtTime(0, t, r / 4);
+  pv.timer = setTimeout(() => { stopPadNodes(pv); if (activePads.get(i) === pv) activePads.delete(i); updatePadUI(); }, r * 1000 + 250);
+  updatePadUI();
+}
+function releaseAll(force) {
+  [...activePads.keys()].forEach(i => releasePad(i, force));
+}
+function unlatchAll() {
+  [...activePads.entries()].forEach(([i, pv]) => { if (pv.latched && !keyHeld.has(i)) releasePad(i, true); });
+}
+
+/* ---------------- UI ---------------- */
+const $ = id => document.getElementById(id);
+function status(msg, err) { const s = $("status"); s.textContent = msg || ""; s.classList.toggle("err", !!err); }
+
+function buildKeyNames() {
+  const w = $("keynames");
+  KEYS.forEach((k, i) => { const s = document.createElement("span"); s.textContent = k; s.dataset.k = i; w.appendChild(s); });
+}
+function buildPads() {
+  const wrap = $("pads");
+  PADS.forEach((p, i) => {
+    const card = document.createElement("div"); card.className = "padcard";
+    const pad = document.createElement("div"); pad.className = "pad"; pad.dataset.pad = i; pad.id = "pad" + i;
+    pad.innerHTML = '<div class="prole">' + p.role + '</div><div class="pchord"></div><div class="pnotes"></div>' +
+      '<div class="pkeys"><span class="pkey">' + p.num + '</span><span class="pkey">' + p.letter + '</span></div><div class="phold">DRONE</div>';
+    pad.addEventListener("pointerdown", e => { e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch (x) {} padPress(i); });
+    pad.addEventListener("pointerup", () => padLift(i));
+    pad.addEventListener("pointercancel", () => padLift(i));
+    card.appendChild(pad);
+
+    const oct = document.createElement("div"); oct.className = "ptune";
+    oct.innerHTML = '<span class="tl">OCT</span><button data-d="-1" aria-label="Octave down pad ' + p.num + '">&minus;</button><span class="octv" id="oct' + i + '">0</span><button data-d="1" aria-label="Octave up pad ' + p.num + '">+</button>';
+    oct.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      state.padOct[i] = Math.max(-2, Math.min(2, state.padOct[i] + Number(b.dataset.d)));
+      refreshLabels(); refreshTuning(i);
+    }));
+    card.appendChild(oct);
+
+    const ct = document.createElement("div"); ct.className = "ptune";
+    ct.innerHTML = '<span class="tl">CENTS</span><input type="range" min="-100" max="100" step="1" value="0" id="cents' + i + '" aria-label="Cents pad ' + p.num + '"><span class="centsv" id="centsV' + i + '">0 &cent;</span>';
+    ct.querySelector("input").addEventListener("input", e => {
+      state.padCents[i] = Number(e.target.value);
+      $("centsV" + i).innerHTML = (state.padCents[i] > 0 ? "+" : "") + state.padCents[i] + " &cent;";
+      refreshTuning(i);
+    });
+    ct.querySelector("input").addEventListener("dblclick", e => { e.target.value = 0; e.target.dispatchEvent(new Event("input")); });
+    card.appendChild(ct);
+    wrap.appendChild(card);
+  });
+}
+function refreshLabels() {
+  $("keyReadout").textContent = KEYS[state.key] + " " + state.mode;
+  document.querySelectorAll("#keynames span").forEach(s => s.classList.toggle("cur", Number(s.dataset.k) === state.key));
+  PADS.forEach((p, i) => {
+    const pad = $("pad" + i);
+    pad.querySelector(".pchord").textContent = padChordLabel(i);
+    pad.querySelector(".pnotes").textContent = padNotesLabel(i);
+    $("oct" + i).textContent = (state.padOct[i] > 0 ? "+" : "") + state.padOct[i];
+  });
+}
+function updatePadUI() {
+  updateNoiseGate();
+  PADS.forEach((p, i) => {
+    const pad = $("pad" + i), pv = activePads.get(i);
+    pad.classList.toggle("down", keyHeld.has(i));
+    pad.classList.toggle("held", !!(pv && pv.latched && !pv.released));
+  });
+}
+function padPress(i) {
+  if (keyHeld.has(i)) return;
+  keyHeld.add(i);
+  const pv = activePads.get(i);
+  if (state.hold && pv && pv.latched && !pv.released) { releasePad(i, true); keyHeld.delete(i); updatePadUI(); return; }
+  startPad(i);
+  updatePadUI();
+}
+function padLift(i) {
+  if (!keyHeld.has(i)) return;
+  keyHeld.delete(i);
+  releasePad(i, false);
+  updatePadUI();
+}
+
+const KEYMAP = { "1":0, "2":1, "3":2, "4":3, "5":4, "6":5, a:0, s:1, d:2, f:3, g:4, h:5 };
+function keyToPad(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return undefined;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  return KEYMAP[k];
+}
+document.addEventListener("keydown", e => {
+  const i = keyToPad(e);
+  if (i === undefined || e.repeat) return;
+  e.preventDefault();
+  padPress(i);
+});
+document.addEventListener("keyup", e => {
+  const i = keyToPad(e);
+  if (i === undefined) return;
+  padLift(i);
+});
+window.addEventListener("blur", () => { [...keyHeld].forEach(i => padLift(i)); });
+
+// presets
+document.querySelectorAll("#presets .preset").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#presets .preset").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  state.preset = b.dataset.p;
+  if (eng) applyPreset(eng);
+  status(VOWELS[state.preset].label);
+}));
+// key fader + mode
+$("keyFader").addEventListener("input", e => {
+  state.key = Math.max(0, Math.min(11, Number(e.target.value)));
+  refreshLabels(); refreshTuning();
+  status("Key \u00b7 " + KEYS[state.key] + " " + state.mode);
+});
+document.querySelectorAll("#modeSeg button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#modeSeg button").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  state.mode = b.dataset.m;
+  refreshLabels(); refreshTuning();
+  status("Key \u00b7 " + KEYS[state.key] + " " + state.mode);
+}));
+// sliders
+function bindSlider(id, key, fmt, apply) {
+  const el = $(id);
+  const upd = () => { state[key] = Number(el.value); $(id + "V").innerHTML = fmt(state[key]); if (eng && apply) apply(eng); };
+  el.addEventListener("input", upd);
+  $(id + "V").innerHTML = fmt(Number(el.value));
+}
+bindSlider("detune", "detune", v => v + " &cent;", () => refreshTuning());
+bindSlider("wDepth", "wDepth", v => v + "%", applyWobble);
+bindSlider("wRate", "wRate", v => v.toFixed(1) + " Hz", applyWobble);
+bindSlider("bits", "bits", v => v + "-bit", applyBits);
+bindSlider("tape", "tape", v => v + "%", applyTape);
+bindSlider("abrasion", "abrasion", v => v + "%", applyAbrasion);
+bindSlider("comp", "comp", v => v + "%", applyComp);
+bindSlider("attack", "attack", v => v.toFixed(2) + " s", null);
+bindSlider("release", "release", v => v.toFixed(2) + " s", null);
+
+document.querySelectorAll("#polySeg button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#polySeg button").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  state.poly = b.dataset.v === "poly";
+  if (!state.poly && activePads.size > 1) { const last = [...activePads.entries()].sort((a, b) => b[1].t0 - a[1].t0)[0][0]; [...activePads.keys()].forEach(k => { if (k !== last) releasePad(k, true); }); }
+  status(state.poly ? "Poly mode" : "Mono mode");
+}));
+document.querySelectorAll("#holdSeg button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#holdSeg button").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  state.hold = b.dataset.v === "on";
+  if (!state.hold) unlatchAll();
+  status(state.hold ? "Hold / Drone on \u00b7 tap a pad to latch it" : "Hold / Drone off");
+}));
+
+/* GR meter */
+function grValue() {
+  if (!eng) return 0;
+  const r = eng.comp.reduction;
+  return typeof r === "number" ? r : (r && typeof r.value === "number" ? r.value : 0);
+}
+function startMeter() {
+  const tick = () => {
+    const gr = Math.min(0, grValue());
+    const pct = Math.min(100, (-gr / 24) * 100);
+    $("grBar").style.width = pct.toFixed(1) + "%";
+    $("grVal").textContent = gr.toFixed(1) + " dB";
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+/* ---------------- Master Desk sync (postMessage) ---------------- */
+function applyDeskMute() {
+  if (!eng) return;
+  const t = ctx.currentTime;
+  eng.master.gain.cancelScheduledValues(t);
+  eng.master.gain.setTargetAtTime(state.deskMuted ? 0 : 0.9, t, 0.01);
+}
+window.addEventListener("message", e => {
+  const d = e.data;
+  if (!d || typeof d !== "object" || d.source !== "master-desk") return;
+  const hasBpm = d.bpm !== undefined && d.bpm !== null && isFinite(Number(d.bpm));
+  switch (d.action) {
+    case "mute":
+      state.deskMuted = !!d.muted;
+      applyDeskMute();
+      status(state.deskMuted ? "Muted by Master Desk" : "Unmuted by Master Desk");
+      break;
+    case "stop":
+      keyHeld.clear();
+      releaseAll(true);
+      status("Stopped by Master Desk");
+      break;
+    case "play":
+    case "tempo":
+      if (hasBpm) {
+        state.deskBpm = Math.max(40, Math.min(300, Number(d.bpm)));
+        // subtle tape-flutter sync: flutter follows the master tempo's pulse
+        if (eng) eng.flutter.frequency.setTargetAtTime(Math.max(0.5, state.deskBpm / 60 * 2), ctx.currentTime, 0.1);
+        status("Master Desk tempo \u00b7 " + Math.round(state.deskBpm) + " BPM");
+      }
+      break;
+  }
+});
+
+buildKeyNames();
+buildPads();
+refreshLabels();
+
+/* test hook (used by automated verification only) */
+window.__choirline = {
+  state, PADS, buildEngine, padMidis, padChordLabel, padNotesLabel, activePads,
+  get ctx() { return ctx; }, get eng() { return eng; }, grValue,
+  startPad, releasePad, releaseAll, makeNote
+};
+</script>
+</body>
+</html>
