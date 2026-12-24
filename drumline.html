@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drumline Drum Synth</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { background:#1a1a2e; color:#e0e0e0; font-family:Georgia,serif; display:flex; flex-direction:column; align-items:center; min-height:100vh; padding:20px; }
+  h1 { font-size:1.4rem; letter-spacing:3px; margin-bottom:4px; color:#c9a227; }
+  .sub { font-size:0.85rem; color:#888; margin-bottom:18px; text-align:center; }
+  button { font-family:Georgia,serif; }
+  button.preset { background:#16213e; border:1px solid #c9a227; color:#e0e0e0; padding:10px 18px; border-radius:6px; cursor:pointer; font-size:0.95rem; transition:all .15s; }
+  button.preset:hover { background:#0f3460; }
+  button.preset.active { background:#c9a227; color:#1a1a2e; font-weight:bold; }
+  #presets { display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; justify-content:center; }
+  .panel { width:100%; max-width:980px; }
+  #pads { display:grid; grid-template-columns:repeat(9, 1fr); gap:8px; margin-bottom:18px; }
+  .pad { position:relative; background:#16213e; border:1px solid #c9a227; border-radius:8px; min-height:84px; display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer; user-select:none; -webkit-user-select:none; touch-action:none; transition:background .08s, transform .05s; padding:6px 2px; text-align:center; }
+  .pad:hover { background:#0f3460; }
+  .pad.hit, .pad:active { background:#c9a227; color:#1a1a2e; transform:translateY(1px); }
+  .pad .pname { font-size:0.78rem; line-height:1.15; }
+  .pad .pkey { margin-top:6px; font-size:0.8rem; color:#c9a227; border:1px solid #c9a227; border-radius:4px; padding:0 6px; }
+  .pad.hit .pkey, .pad:active .pkey { color:#1a1a2e; border-color:#1a1a2e; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; justify-content:center; background:#16213e; border:1px solid #2a3558; border-radius:8px; padding:12px; margin-bottom:14px; }
+  .controls .grp { display:flex; align-items:center; gap:8px; }
+  .controls label { font-size:0.85rem; color:#c9a227; letter-spacing:1px; }
+  input[type=range] { accent-color:#c9a227; width:160px; }
+  input[type=number] { width:64px; background:#1a1a2e; color:#e0e0e0; border:1px solid #c9a227; border-radius:4px; padding:5px 6px; font-family:Georgia,serif; font-size:0.95rem; }
+  .bpm-unit { font-size:0.8rem; color:#888; }
+  label.toggle { display:flex; align-items:center; gap:6px; cursor:pointer; color:#e0e0e0 !important; letter-spacing:0 !important; }
+  input[type=checkbox] { accent-color:#c9a227; width:16px; height:16px; }
+  #seqwrap { overflow-x:auto; padding-bottom:6px; -webkit-overflow-scrolling:touch; }
+  #seq { display:grid; grid-template-columns: 150px repeat(16, minmax(30px, 1fr)); gap:4px; min-width:760px; align-items:center; }
+  .corner { font-size:0.7rem; color:#666; text-align:right; padding-right:6px; }
+  .stepnum { text-align:center; font-size:0.7rem; color:#666; padding:2px 0; border-radius:3px; transition:color .05s, background .05s; }
+  .stepnum.beat { color:#c9a227; }
+  .stepnum.playing { background:#c9a227; color:#1a1a2e; font-weight:bold; }
+  .rowlabel { display:flex; align-items:center; justify-content:space-between; gap:6px; padding-right:4px; font-size:0.8rem; white-space:nowrap; }
+  .rowlabel .rl { overflow:hidden; text-overflow:ellipsis; }
+  .rowlabel .rk { color:#888; font-size:0.72rem; }
+  button.mute { background:#0f3460; border:1px solid #4a5a80; color:#e0e0e0; border-radius:4px; font-size:0.68rem; padding:2px 6px; cursor:pointer; min-width:30px; }
+  button.mute.muted { background:#8b2e2e; border-color:#d9534f; color:#fff; text-decoration:line-through; }
+  .rowlabel.ismuted .rl { color:#777; }
+  .step { height:30px; border-radius:4px; background:#16213e; border:1px solid #2a3558; cursor:pointer; touch-action:manipulation; transition:background .05s; }
+  .step.alt { background:#1b2748; }
+  .step:hover { border-color:#c9a227; }
+  .step.on { background:#c9a227; border-color:#e6c34a; }
+  .step.playing { box-shadow:inset 0 0 0 2px #4a9; }
+  .step.on.playing { background:#f1d36b; box-shadow:0 0 8px #c9a227, inset 0 0 0 2px #1a1a2e; }
+  .hint { margin-top:16px; font-size:0.8rem; color:#666; text-align:center; line-height:1.5; }
+  #status { margin-top:8px; font-size:0.75rem; color:#4a9; min-height:1.2em; text-align:center; }
+  @media (max-width: 760px) {
+    body { padding:14px 10px; }
+    #pads { grid-template-columns:repeat(3, 1fr); }
+    .pad { min-height:70px; }
+    #seq { grid-template-columns: 118px repeat(16, 30px); }
+    .rowlabel { font-size:0.72rem; }
+    input[type=range] { width:120px; }
+  }
+</style>
+</head>
+<body>
+<h1>DRUMLINE</h1>
+<div class="sub">Drum synthesizer &middot; 808 &middot; 909 &middot; LinnDrum &middot; 16-step sequencer</div>
+
+<div id="presets">
+  <button class="preset active" data-p="808">808</button>
+  <button class="preset" data-p="909">909</button>
+  <button class="preset" data-p="linn">LinnDrum</button>
+</div>
+
+<div class="panel">
+  <div id="pads"></div>
+
+  <div class="controls">
+    <button class="preset" id="playBtn">&#9654; Play</button>
+    <button class="preset" id="clearBtn">Clear</button>
+    <button class="preset" id="loadBtn">Load Pattern</button>
+    <div class="grp">
+      <label for="tempo">TEMPO</label>
+      <input type="range" id="tempo" min="40" max="300" step="1" value="112">
+      <input type="number" id="tempoNum" min="40" max="300" step="1" value="112">
+      <span class="bpm-unit">BPM</span>
+    </div>
+    <label class="toggle" title="When on, a pad or key hit cuts off the previous pad/key hit. The sequencer is never affected.">
+      <input type="checkbox" id="monoToggle" checked> Mono pads
+    </label>
+  </div>
+
+  <div id="seqwrap"><div id="seq"></div></div>
+</div>
+
+<div class="hint">
+  Pads / keys: <b>Q</b> Kick &middot; <b>W</b> Snare &middot; <b>E</b> Clap &middot; <b>R</b> Closed Hat &middot; <b>T</b> Open Hat &middot; <b>Y</b> Tom &middot; <b>U</b> Rimshot &middot; <b>I</b> Cowbell &middot; <b>O</b> Cymbal<br>
+  <b>Space</b> Play/Stop &middot; click steps to toggle &middot; M mutes a row
+</div>
+<div id="status"></div>
+
+<script>
+"use strict";
+const AC = window.AudioContext || window.webkitAudioContext;
+let ctx = null, master = null, comp = null, noiseBuf = null;
+let kit = "808";
+let bpm = 112;
+let monoPads = true;
+
+const INSTR = [
+  { id: "kick",   name: "Bass Drum",     short: "Kick",    key: "Q" },
+  { id: "snare",  name: "Snare",         short: "Snare",   key: "W" },
+  { id: "clap",   name: "Clap",          short: "Clap",    key: "E" },
+  { id: "ch",     name: "Closed Hi-Hat", short: "Cl. Hat", key: "R" },
+  { id: "oh",     name: "Open Hi-Hat",   short: "Op. Hat", key: "T" },
+  { id: "tom",    name: "Tom",           short: "Tom",     key: "Y" },
+  { id: "rim",    name: "Rimshot",       short: "Rimshot", key: "U" },
+  { id: "cow",    name: "Cowbell",       short: "Cowbell", key: "I" },
+  { id: "cym",    name: "Cymbal",        short: "Cymbal",  key: "O" }
+];
+const IDS = INSTR.map(d => d.id);
+
+// Default groove (16 steps) so Play works immediately.
+const DEFAULT = {
+  kick:  [1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,0,0],
+  snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1],
+  clap:  [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+  ch:    [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0],
+  oh:    [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,1,0],
+  tom:   [0,0,0,0, 0,0,0,0, 0,0,0,1, 0,1,0,0],
+  rim:   [0,0,0,1, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+  cow:   [0,0,1,0, 0,0,0,0, 0,0,1,0, 0,0,0,0],
+  cym:   [1,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0]
+};
+const pattern = {};
+const muted = {};
+IDS.forEach(id => { pattern[id] = DEFAULT[id].slice(); muted[id] = false; });
+
+function status(msg) { document.getElementById("status").textContent = msg || ""; }
+
+/* ---------------- audio setup ---------------- */
+function ensureCtx() {
+  if (!ctx) {
+    ctx = new AC();
+    comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -10; comp.knee.value = 12; comp.ratio.value = 4;
+    comp.attack.value = 0.003; comp.release.value = 0.2;
+    master = ctx.createGain(); master.gain.value = 0.58;
+    applyDeskMute();
+    master.connect(comp); comp.connect(ctx.destination);
+    const len = Math.floor(ctx.sampleRate * 2);
+    noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+
+const shaperCache = {};
+function shaperCurve(kind) {
+  if (shaperCache[kind]) return shaperCache[kind];
+  const n = 2048, c = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    if (kind === "drive") { const k = 3; c[i] = Math.tanh(k * x) / Math.tanh(k); }
+    else if (kind === "crush") { const steps = 12; c[i] = Math.round(x * steps) / steps; }       // bit-crush
+    else { const k = 1.6; c[i] = Math.tanh(k * x) / Math.tanh(k); }                                // linn grit
+  }
+  shaperCache[kind] = c;
+  return c;
+}
+
+// Each hit gets its own bus: envelope gain -> [kit colour] -> master.
+// Returns { input, env, nodes, stops, kit } where voices connect sources to input.
+function makeBus(t, k, level) {
+  const env = ctx.createGain();
+  // Level lives on a separate node so per-voice envelope automation on env can't overwrite it.
+  const lvl = ctx.createGain(); lvl.gain.value = level;
+  env.connect(lvl);
+  const nodes = [env, lvl];
+  let tail = lvl;
+  const add = (n) => { tail.connect(n); tail = n; nodes.push(n); };
+  if (k === "909") {
+    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 35;
+    add(hp);
+  } else if (k === "linn") {
+    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 45;
+    const mid = ctx.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 1400; mid.Q.value = 0.9; mid.gain.value = 4;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 9500;
+    const ws = ctx.createWaveShaper(); ws.curve = shaperCurve("linn"); ws.oversample = "2x";
+    add(hp); add(mid); add(lp); add(ws);
+  }
+  tail.connect(master);
+  return { input: env, env: env, nodes: nodes, stops: [], kit: k };
+}
+
+function noiseSrc(bus, t, dur) {
+  const s = ctx.createBufferSource();
+  s.buffer = noiseBuf; s.loop = true;
+  s.start(t, Math.random() * 1.5);
+  s.stop(t + dur + 0.05);
+  bus.stops.push(s);
+  return s;
+}
+function osc(bus, type, f, t, dur) {
+  const o = ctx.createOscillator();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  o.start(t); o.stop(t + dur + 0.05);
+  bus.stops.push(o);
+  return o;
+}
+function gainNode(v) { const g = ctx.createGain(); g.gain.value = v; return g; }
+function filt(type, f, q) { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
+
+// Percussive decay envelope on bus.env
+function decay(bus, t, peak, attack, dur) {
+  const g = bus.env.gain;
+  g.cancelScheduledValues(t);
+  g.setValueAtTime(0.0001, t);
+  g.linearRampToValueAtTime(peak, t + attack);
+  g.exponentialRampToValueAtTime(0.0001, t + attack + dur);
+}
+
+// Metallic source: 6 detuned square oscillators (classic 808 metal) -> bandpass -> highpass
+const METAL = [1, 1.483, 1.800, 2.546, 2.630, 3.897];
+function metal(bus, t, dur, base, bpF, bpQ, hpF, level) {
+  const mix = gainNode(level / METAL.length * 1.6);
+  METAL.forEach(r => { const o = osc(bus, "square", base * r, t, dur); o.connect(mix); });
+  const bp = filt("bandpass", bpF, bpQ);
+  const hp = filt("highpass", hpF, 0.8);
+  mix.connect(bp); bp.connect(hp);
+  return hp;
+}
+
+/* ---------------- voices ---------------- */
+function vKick(bus, t, k) {
+  const o = osc(bus, k === "808" ? "triangle" : "sine", 50, t, 2);
+  const f = o.frequency;
+  if (k === "808") {
+    f.setValueAtTime(160, t);
+    f.exponentialRampToValueAtTime(48, t + 0.09);
+    f.exponentialRampToValueAtTime(42, t + 0.6);
+    decay(bus, t, 1.0, 0.002, 1.1);
+    const sub = osc(bus, "sine", 44, t, 1.2);
+    const sg = gainNode(0.5);
+    sub.connect(sg); sg.connect(bus.input);
+    o.connect(bus.input);
+  } else if (k === "909") {
+    f.setValueAtTime(330, t);
+    f.exponentialRampToValueAtTime(95, t + 0.025);
+    f.exponentialRampToValueAtTime(52, t + 0.08);
+    decay(bus, t, 1.0, 0.001, 0.45);
+    const ws = ctx.createWaveShaper(); ws.curve = shaperCurve("drive"); ws.oversample = "4x";
+    o.connect(ws); ws.connect(bus.input);
+    // click attack
+    const n = noiseSrc(bus, t, 0.02);
+    const hp = filt("highpass", 1500, 0.7);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.5, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.015);
+    n.connect(hp); hp.connect(ng); ng.connect(bus.input);
+  } else { // LinnDrum: punchy, dry, short
+    f.setValueAtTime(210, t);
+    f.exponentialRampToValueAtTime(62, t + 0.035);
+    f.exponentialRampToValueAtTime(55, t + 0.2);
+    decay(bus, t, 1.0, 0.001, 0.32);
+    const ws = ctx.createWaveShaper(); ws.curve = shaperCurve("crush");
+    o.connect(ws); ws.connect(bus.input);
+    const n = noiseSrc(bus, t, 0.015);
+    const bp = filt("bandpass", 2500, 1);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.35, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
+    n.connect(bp); bp.connect(ng); ng.connect(bus.input);
+  }
+}
+
+function vSnare(bus, t, k) {
+  const body = ctx.createGain(); body.connect(bus.input);
+  const noise = ctx.createGain(); noise.connect(bus.input);
+  const o1 = osc(bus, "triangle", 180, t, 0.5);
+  const o2 = osc(bus, k === "808" ? "triangle" : "sine", 330, t, 0.5);
+  const g1 = gainNode(0.8), g2 = gainNode(0.45);
+  o1.connect(g1); g1.connect(body); o2.connect(g2); g2.connect(body);
+  const n = noiseSrc(bus, t, 0.6);
+  if (k === "808") {
+    o1.frequency.setValueAtTime(185, t); o1.frequency.exponentialRampToValueAtTime(150, t + 0.06);
+    o2.frequency.setValueAtTime(330, t); o2.frequency.exponentialRampToValueAtTime(280, t + 0.06);
+    const hp = filt("highpass", 1800, 0.7); n.connect(hp); hp.connect(noise);
+    body.gain.setValueAtTime(0.75, t); body.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    noise.gain.setValueAtTime(0.7, t); noise.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+    bus.env.gain.setValueAtTime(0.9, t);
+  } else if (k === "909") {
+    o1.frequency.setValueAtTime(240, t); o1.frequency.exponentialRampToValueAtTime(180, t + 0.04);
+    o2.frequency.setValueAtTime(420, t); o2.frequency.exponentialRampToValueAtTime(330, t + 0.04);
+    const hp = filt("highpass", 1200, 0.7); const bp = filt("bandpass", 4500, 0.6);
+    n.connect(hp); hp.connect(bp); bp.connect(noise);
+    body.gain.setValueAtTime(0.6, t); body.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+    noise.gain.setValueAtTime(1.0, t); noise.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    bus.env.gain.setValueAtTime(0.85, t);
+  } else { // LinnDrum: crisp, gated / snappy
+    o1.type = "sine";
+    o1.frequency.setValueAtTime(220, t); o1.frequency.exponentialRampToValueAtTime(190, t + 0.03);
+    o2.frequency.setValueAtTime(380, t);
+    const bp = filt("bandpass", 3000, 0.8); n.connect(bp); bp.connect(noise);
+    body.gain.setValueAtTime(0.8, t); body.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    // gated noise: hold, then abrupt cut
+    noise.gain.setValueAtTime(0.95, t);
+    noise.gain.setValueAtTime(0.8, t + 0.11);
+    noise.gain.linearRampToValueAtTime(0.0001, t + 0.14);
+    bus.env.gain.setValueAtTime(0.9, t);
+  }
+}
+
+function vClap(bus, t, k) {
+  let bpF = 1100, bpQ = 1.6, gap = 0.011, tail = 0.22, bursts = 4, level = 1.0;
+  if (k === "909") { bpF = 1500; bpQ = 1.2; gap = 0.009; tail = 0.18; level = 1.0; }
+  if (k === "linn") { bpF = 1250; bpQ = 2.2; gap = 0.008; tail = 0.13; bursts = 3; level = 1.05; }
+  const n = noiseSrc(bus, t, bursts * gap + tail + 0.1);
+  const bp = filt("bandpass", bpF, bpQ);
+  const hp = filt("highpass", 700, 0.7);
+  n.connect(bp); bp.connect(hp); hp.connect(bus.input);
+  const g = bus.env.gain;
+  g.cancelScheduledValues(t);
+  g.setValueAtTime(0.0001, t);
+  for (let i = 0; i < bursts; i++) {
+    const bt = t + i * gap;
+    g.setValueAtTime(0.0001, bt);
+    g.linearRampToValueAtTime(level * (i === bursts - 1 ? 1 : 0.75), bt + 0.0015);
+    g.exponentialRampToValueAtTime(0.08, bt + gap * 0.9);
+  }
+  const te = t + (bursts - 1) * gap;
+  g.setValueAtTime(level, te + 0.001);
+  g.exponentialRampToValueAtTime(0.0001, te + tail);
+}
+
+function hatEnv(bus, t, peak, dur) { decay(bus, t, peak, 0.001, dur); }
+
+function vHat(bus, t, k, open) {
+  let out;
+  if (k === "808") {
+    out = metal(bus, t, open ? 0.9 : 0.2, 40, 10000, 1.0, 7000, 1.0);
+    hatEnv(bus, t, 0.55, open ? 0.65 : 0.07);
+  } else if (k === "909") {
+    out = metal(bus, t, open ? 0.9 : 0.2, 46, 10500, 0.8, 7800, 0.8);
+    const n = noiseSrc(bus, t, open ? 0.9 : 0.2);
+    const nhp = filt("highpass", 8500, 0.7); const ng = gainNode(0.35);
+    n.connect(nhp); nhp.connect(ng);
+    const mix = gainNode(1); out.connect(mix); ng.connect(mix); out = mix;
+    hatEnv(bus, t, 0.55, open ? 0.55 : 0.055);
+  } else {
+    out = metal(bus, t, open ? 0.7 : 0.2, 52, 9000, 1.6, 7200, 1.0);
+    hatEnv(bus, t, 0.6, open ? 0.38 : 0.05);
+  }
+  out.connect(bus.input);
+}
+
+function vTom(bus, t, k) {
+  const o = osc(bus, "sine", 100, t, 1);
+  if (k === "808") {
+    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(85, t + 0.25);
+    decay(bus, t, 0.95, 0.003, 0.6);
+    o.connect(bus.input);
+  } else if (k === "909") {
+    o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.12);
+    decay(bus, t, 0.95, 0.001, 0.4);
+    o.connect(bus.input);
+    const n = noiseSrc(bus, t, 0.03);
+    const bp = filt("bandpass", 1800, 1);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.45, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.02);
+    n.connect(bp); bp.connect(ng); ng.connect(bus.input);
+  } else {
+    o.frequency.setValueAtTime(200, t); o.frequency.exponentialRampToValueAtTime(110, t + 0.08);
+    decay(bus, t, 0.95, 0.001, 0.3);
+    const o2 = osc(bus, "triangle", 300, t, 0.3);
+    o2.frequency.setValueAtTime(300, t); o2.frequency.exponentialRampToValueAtTime(165, t + 0.08);
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0.3, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+    o2.connect(g2); g2.connect(bus.input);
+    o.connect(bus.input);
+  }
+}
+
+function vRim(bus, t, k) {
+  if (k === "808") {
+    const o = osc(bus, "triangle", 1700, t, 0.1);
+    const bp = filt("bandpass", 1700, 6);
+    o.connect(bp); bp.connect(bus.input);
+    const o2 = osc(bus, "sine", 455, t, 0.1);
+    const g2 = gainNode(0.5); o2.connect(g2); g2.connect(bus.input);
+    decay(bus, t, 0.9, 0.001, 0.06);
+  } else if (k === "909") {
+    const o = osc(bus, "square", 1667, t, 0.08);
+    const bp = filt("bandpass", 2400, 12);
+    const g = gainNode(0.6); o.connect(bp); bp.connect(g); g.connect(bus.input);
+    const n = noiseSrc(bus, t, 0.03);
+    const hp = filt("highpass", 3000, 0.7); const ng = gainNode(0.5);
+    n.connect(hp); hp.connect(ng); ng.connect(bus.input);
+    decay(bus, t, 0.9, 0.0008, 0.04);
+  } else { // woody
+    const o = osc(bus, "sine", 820, t, 0.12);
+    o.frequency.setValueAtTime(980, t); o.frequency.exponentialRampToValueAtTime(760, t + 0.02);
+    const bp = filt("bandpass", 900, 3);
+    o.connect(bp); bp.connect(bus.input);
+    const n = noiseSrc(bus, t, 0.02);
+    const nb = filt("bandpass", 2200, 2); const ng = gainNode(0.6);
+    n.connect(nb); nb.connect(ng); ng.connect(bus.input);
+    decay(bus, t, 0.95, 0.001, 0.07);
+  }
+}
+
+function vCow(bus, t, k) {
+  let f1 = 540, f2 = 800, bpF = 2640, q = 2, dur = 0.55, type = "square";
+  if (k === "909") { f1 = 587; f2 = 845; bpF = 3000; q = 1.6; dur = 0.4; }
+  if (k === "linn") { f1 = 560; f2 = 845; bpF = 2500; q = 3; dur = 0.25; }
+  const o1 = osc(bus, type, f1, t, dur + 0.1);
+  const o2 = osc(bus, type, f2, t, dur + 0.1);
+  const mix = gainNode(0.5);
+  o1.connect(mix); o2.connect(mix);
+  const bp = filt("bandpass", bpF, q);
+  mix.connect(bp); bp.connect(bus.input);
+  if (k === "909" || k === "linn") { // add attack clank
+    const hp = filt("highpass", 1000, 0.7); const hg = gainNode(k === "linn" ? 0.35 : 0.2);
+    mix.connect(hp); hp.connect(hg); hg.connect(bus.input);
+  }
+  const g = bus.env.gain;
+  g.cancelScheduledValues(t);
+  g.setValueAtTime(0.0001, t);
+  g.linearRampToValueAtTime(0.9, t + 0.002);
+  if (k === "linn") {
+    g.exponentialRampToValueAtTime(0.3, t + 0.05);
+    g.exponentialRampToValueAtTime(0.0001, t + dur);
+  } else {
+    g.exponentialRampToValueAtTime(0.45, t + 0.06);
+    g.setTargetAtTime(0.0001, t + 0.06, dur / 4);
+  }
+}
+
+function vCym(bus, t, k) {
+  let out, dur;
+  if (k === "808") {
+    out = metal(bus, t, 2.2, 40, 7200, 0.9, 5000, 1.0);
+    dur = 1.9;
+  } else if (k === "909") { // crash/ride: metal + bright noise
+    out = metal(bus, t, 2.4, 44, 8000, 0.7, 4500, 0.8);
+    const n = noiseSrc(bus, t, 2.4);
+    const hp = filt("highpass", 6000, 0.7); const ng = gainNode(0.45);
+    n.connect(hp); hp.connect(ng);
+    const mix = gainNode(1); out.connect(mix); ng.connect(mix); out = mix;
+    dur = 2.2;
+  } else {
+    out = metal(bus, t, 1.4, 50, 6800, 1.4, 5000, 1.0);
+    dur = 1.1;
+  }
+  out.connect(bus.input);
+  decay(bus, t, 0.6, 0.002, dur);
+}
+
+const VOICES = { kick: vKick, snare: vSnare, clap: vClap, tom: vTom, rim: vRim, cow: vCow, cym: vCym,
+  ch: (b, t, k) => vHat(b, t, k, false), oh: (b, t, k) => vHat(b, t, k, true) };
+const LEVEL = { kick: 0.9, snare: 0.85, clap: 1.6, ch: 1.8, oh: 1.7, tom: 0.9, rim: 1.1, cow: 1.1, cym: 1.6 };
+
+// Open hi-hat voices currently ringing (for closed-hat choke), per source.
+let openHats = [];
+function choke(v, t) {
+  if (v.choked) return;
+  v.choked = true;
+  const g = v.env.gain;
+  try { g.cancelScheduledValues(t); } catch (e) {}
+  g.setTargetAtTime(0.0001, t, 0.012);
+  v.stops.forEach(s => { try { s.stop(t + 0.08); } catch (e) {} });
+}
+
+function trigger(id, t, k, source) {
+  const bus = makeBus(t, k, LEVEL[id]);
+  VOICES[id](bus, t, k);
+  const v = { env: bus.env, stops: bus.stops, source: source, id: id, choked: false };
+  if (id === "oh") openHats.push(v);
+  if (id === "ch") {
+    openHats.forEach(h => choke(h, t));   // closed hat chokes open hat
+    openHats = [];
+  }
+  openHats = openHats.filter(h => !h.choked);
+  return v;
+}
+
+/* ---------------- monophonic manual trigger ---------------- */
+let manualVoice = null;
+function manualHit(id) {
+  ensureCtx();
+  const t = ctx.currentTime + 0.002;
+  if (monoPads && manualVoice) choke(manualVoice, t);
+  manualVoice = trigger(id, t, kit, "manual");
+  flashPad(id);
+  const inst = INSTR.find(d => d.id === id);
+  status(inst.name + " \u00b7 " + kitLabel(kit));
+}
+function kitLabel(k) { return k === "linn" ? "LinnDrum" : "TR-" + k; }
+
+/* ---------------- lookahead scheduler ---------------- */
+let playing = false;
+let currentStep = 0;
+let nextNoteTime = 0;
+let timerId = null;
+const LOOKAHEAD_MS = 25;
+const SCHEDULE_AHEAD = 0.1;
+const queue = []; // { step, time }
+
+function scheduleStep(step, time) {
+  IDS.forEach(id => {
+    if (pattern[id][step] && !muted[id]) trigger(id, time, kit, "seq");
+  });
+  queue.push({ step: step, time: time });
+}
+function nextStep() {
+  nextNoteTime += 60 / bpm / 4; // 16th notes
+  currentStep = (currentStep + 1) % 16;
+}
+function scheduler() {
+  while (nextNoteTime < ctx.currentTime + SCHEDULE_AHEAD) {
+    scheduleStep(currentStep, nextNoteTime);
+    nextStep();
+  }
+}
+function draw() {
+  while (queue.length && queue[0].time <= ctx.currentTime) {
+    highlightStep(queue.shift().step);
+  }
+  if (playing) requestAnimationFrame(draw);
+}
+function play() {
+  ensureCtx();
+  if (playing) return;
+  playing = true;
+  currentStep = 0;
+  queue.length = 0;
+  nextNoteTime = ctx.currentTime + 0.06;
+  timerId = setInterval(scheduler, LOOKAHEAD_MS);
+  scheduler();
+  requestAnimationFrame(draw);
+  setPlayBtn();
+  status("Playing \u00b7 " + bpm + " BPM \u00b7 " + kitLabel(kit));
+}
+function stop() {
+  if (!playing) return;
+  playing = false;
+  clearInterval(timerId); timerId = null;
+  queue.length = 0;
+  highlightStep(-1);
+  setPlayBtn();
+  status("Stopped");
+}
+function togglePlay() { if (playing) stop(); else play(); }
+function setPlayBtn() {
+  const b = document.getElementById("playBtn");
+  b.innerHTML = playing ? "&#9632; Stop" : "&#9654; Play";
+  b.classList.toggle("active", playing);
+}
+
+/* ---------------- UI ---------------- */
+const padEls = {};
+function buildPads() {
+  const wrap = document.getElementById("pads");
+  INSTR.forEach(d => {
+    const p = document.createElement("div");
+    p.className = "pad";
+    p.dataset.id = d.id;
+    p.setAttribute("role", "button");
+    p.innerHTML = '<div class="pname">' + d.name + '</div><div class="pkey">' + d.key + '</div>';
+    p.addEventListener("pointerdown", e => { e.preventDefault(); manualHit(d.id); });
+    p.addEventListener("contextmenu", e => e.preventDefault());
+    wrap.appendChild(p);
+    padEls[d.id] = p;
+  });
+}
+function flashPad(id) {
+  const p = padEls[id];
+  if (!p) return;
+  p.classList.add("hit");
+  clearTimeout(p._t);
+  p._t = setTimeout(() => p.classList.remove("hit"), 110);
+}
+
+const stepEls = {};
+const numEls = [];
+const rowEls = {};
+const muteEls = {};
+function buildSeq() {
+  const seq = document.getElementById("seq");
+  const corner = document.createElement("div");
+  corner.className = "corner"; corner.textContent = "step";
+  seq.appendChild(corner);
+  for (let s = 0; s < 16; s++) {
+    const n = document.createElement("div");
+    n.className = "stepnum" + (s % 4 === 0 ? " beat" : "");
+    n.textContent = String(s + 1);
+    seq.appendChild(n);
+    numEls.push(n);
+  }
+  INSTR.forEach(d => {
+    const lab = document.createElement("div");
+    lab.className = "rowlabel";
+    lab.innerHTML = '<span class="rl">' + d.name + ' <span class="rk">' + d.key + '</span></span>';
+    const m = document.createElement("button");
+    m.className = "mute"; m.textContent = "M"; m.title = "Mute " + d.name;
+    m.setAttribute("aria-pressed", "false");
+    m.addEventListener("click", () => toggleMute(d.id));
+    lab.appendChild(m);
+    seq.appendChild(lab);
+    rowEls[d.id] = lab; muteEls[d.id] = m;
+    stepEls[d.id] = [];
+    for (let s = 0; s < 16; s++) {
+      const c = document.createElement("div");
+      c.className = "step" + (Math.floor(s / 4) % 2 === 1 ? " alt" : "");
+      c.dataset.id = d.id; c.dataset.step = String(s);
+      c.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        pattern[d.id][s] = pattern[d.id][s] ? 0 : 1;
+        renderSteps();
+      });
+      seq.appendChild(c);
+      stepEls[d.id].push(c);
+    }
+  });
+  renderSteps();
+}
+function renderSteps() {
+  IDS.forEach(id => {
+    for (let s = 0; s < 16; s++) stepEls[id][s].classList.toggle("on", !!pattern[id][s]);
+    rowEls[id].classList.toggle("ismuted", muted[id]);
+    stepEls[id].forEach(c => c.parentNode && 0);
+  });
+  IDS.forEach(id => stepEls[id].forEach(c => c.classList.toggle("mutedstep", muted[id])));
+}
+let shownStep = -1;
+function highlightStep(s) {
+  if (shownStep >= 0) {
+    numEls[shownStep].classList.remove("playing");
+    IDS.forEach(id => stepEls[id][shownStep].classList.remove("playing"));
+  }
+  shownStep = s;
+  if (s >= 0) {
+    numEls[s].classList.add("playing");
+    IDS.forEach(id => stepEls[id][s].classList.add("playing"));
+  }
+}
+function toggleMute(id) {
+  muted[id] = !muted[id];
+  const m = muteEls[id];
+  m.classList.toggle("muted", muted[id]);
+  m.textContent = muted[id] ? "MUTED" : "M";
+  m.setAttribute("aria-pressed", muted[id] ? "true" : "false");
+  renderSteps();
+  status(INSTR.find(d => d.id === id).name + (muted[id] ? " muted" : " unmuted"));
+}
+
+// Muted-row styling: dim active steps of muted rows.
+const muteStyle = document.createElement("style");
+muteStyle.textContent = ".step.on.mutedstep { background:#6b5a22; border-color:#6b5a22; }";
+document.head.appendChild(muteStyle);
+
+/* presets */
+document.querySelectorAll("#presets .preset").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll("#presets .preset").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    kit = b.dataset.p;
+    status("Kit: " + kitLabel(kit));
+  });
+});
+
+/* transport */
+document.getElementById("playBtn").addEventListener("click", togglePlay);
+document.getElementById("clearBtn").addEventListener("click", () => {
+  IDS.forEach(id => { pattern[id] = new Array(16).fill(0); });
+  renderSteps();
+  status("Pattern cleared");
+});
+document.getElementById("loadBtn").addEventListener("click", () => {
+  IDS.forEach(id => { pattern[id] = DEFAULT[id].slice(); });
+  renderSteps();
+  status("Default groove loaded");
+});
+document.getElementById("monoToggle").addEventListener("change", e => {
+  monoPads = e.target.checked;
+  if (!monoPads && manualVoice) manualVoice = null;
+  status(monoPads ? "Mono pads on: each pad hit cuts the previous pad hit" : "Mono pads off: pad hits overlap");
+});
+
+/* tempo */
+const tempoSlider = document.getElementById("tempo");
+const tempoNum = document.getElementById("tempoNum");
+function setTempo(v, fromInput) {
+  let n = Math.round(Number(v));
+  if (!isFinite(n)) n = bpm;
+  n = Math.max(40, Math.min(300, n));
+  bpm = n;
+  tempoSlider.value = String(n);
+  if (!fromInput || n !== Math.round(Number(v))) tempoNum.value = String(n);
+  if (playing) status("Playing \u00b7 " + bpm + " BPM \u00b7 " + kitLabel(kit));
+}
+tempoSlider.addEventListener("input", () => setTempo(tempoSlider.value, false));
+tempoNum.addEventListener("input", () => { if (tempoNum.value !== "") setTempo(tempoNum.value, true); });
+tempoNum.addEventListener("change", () => setTempo(tempoNum.value, false));
+tempoNum.addEventListener("blur", () => setTempo(tempoNum.value, false));
+
+/* keyboard */
+const KEYS = {};
+INSTR.forEach(d => { KEYS[d.key.toLowerCase()] = d.id; });
+document.addEventListener("keydown", e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = (e.target && e.target.tagName) || "";
+  if (e.code === "Space") {
+    if (tag === "BUTTON" || tag === "INPUT") return; // let focused control handle it
+    e.preventDefault();
+    togglePlay();
+    return;
+  }
+  if (tag === "INPUT") return;
+  const id = KEYS[String(e.key).toLowerCase()];
+  if (id) { e.preventDefault(); manualHit(id); }
+});
+
+
+/* ---------------- Master Desk sync (postMessage) ---------------- */
+// Lets master_desk.html drive the sequencer. Standalone use is unaffected.
+const MASTER_LEVEL = 0.58;
+let deskMuted = false;
+function applyDeskMute() {
+  if (!master || !ctx) return;
+  const t = ctx.currentTime;
+  master.gain.cancelScheduledValues(t);
+  master.gain.setTargetAtTime(deskMuted ? 0 : MASTER_LEVEL, t, 0.01);
+}
+window.addEventListener("message", e => {
+  const d = e.data;
+  if (!d || typeof d !== "object" || d.source !== "master-desk") return;
+  const hasBpm = d.bpm !== undefined && d.bpm !== null && isFinite(Number(d.bpm));
+  switch (d.action) {
+    case "play":
+      if (hasBpm) setTempo(d.bpm, false);
+      if (!playing) play();
+      break;
+    case "stop":
+      stop();
+      break;
+    case "tempo":
+      if (hasBpm) setTempo(d.bpm, false);
+      break;
+    case "mute":
+      deskMuted = !!d.muted;
+      applyDeskMute();
+      if (deskMuted) status("Muted by Master Desk");
+      else status(playing ? "Playing \u00b7 " + bpm + " BPM \u00b7 " + kitLabel(kit) : "Unmuted by Master Desk");
+      break;
+  }
+});
+
+buildPads();
+buildSeq();
+</script>
+</body>
+</html>

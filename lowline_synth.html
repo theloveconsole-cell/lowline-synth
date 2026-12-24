@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lowline Mono Synth</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#1a1a2e; color:#e0e0e0; font-family:Georgia,serif; display:flex; flex-direction:column; align-items:center; min-height:100vh; padding:20px; }
+  h1 { font-size:1.4rem; letter-spacing:3px; margin-bottom:4px; color:#c9a227; }
+  .sub { font-size:0.85rem; color:#888; margin-bottom:18px; }
+  #presets { display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; justify-content:center; }
+  button.preset { background:#16213e; border:1px solid #c9a227; color:#e0e0e0; padding:10px 18px; border-radius:6px; cursor:pointer; font-size:0.95rem; transition:all .15s; }
+  button.preset:hover { background:#0f3460; }
+  button.preset.active { background:#c9a227; color:#1a1a2e; font-weight:bold; }
+  #keyboard { display:flex; position:relative; }
+  .white { width:52px; height:190px; background:#f5f0e6; border:1px solid #999; border-radius:0 0 6px 6px; cursor:pointer; position:relative; z-index:1; }
+  .white:active, .white.down { background:#d9d2c5; }
+  .black { width:34px; height:115px; background:#111; border-radius:0 0 4px 4px; cursor:pointer; position:absolute; z-index:2; margin-left:-17px; }
+  .black:active, .black.down { background:#333; }
+  .hint { margin-top:16px; font-size:0.8rem; color:#666; }
+  #status { margin-top:8px; font-size:0.75rem; color:#4a9; min-height:1.2em; }
+</style>
+</head>
+<body>
+<h1>LOWLINE</h1>
+<div class="sub">Monophonic &middot; C1 &ndash; B2 &middot; Four voices</div>
+<div id="presets">
+  <button class="preset active" data-p="string">String</button>
+  <button class="preset" data-p="organ">Organ</button>
+  <button class="preset" data-p="ocarina">Ocarina</button>
+  <button class="preset" data-p="guitar">Guitar</button>
+</div>
+<div id="keyboard"></div>
+<div class="hint">Tap or type A S D F G H J K for the white keys</div>
+<div id="status"></div>
+<script>
+const AC = window.AudioContext || window.webkitAudioContext;
+let ctx = null, master = null, active = null, preset = "string";
+const WHITE = ["C","D","E","F","G","A","B","C","D","E","F","G","A","B"];
+const BLACK_AFTER = {C:1,D:1,F:1,G:1,A:1,C:1,D:1,F:1,G:1,A:1};
+const MIDI = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+function freq(note, oct) {
+  const n = MIDI[note] + (oct+1)*12;
+  return 440 * Math.pow(2, (n-69)/12);
+}
+function buildKeyboard() {
+  const kb = document.getElementById("keyboard");
+  let x = 0;
+  for (let oct = 1; oct <= 2; oct++) {
+    WHITE.forEach((note, i) => {
+      const k = document.createElement("div");
+      k.className = "white";
+      k.dataset.note = note + oct;
+      k.style.left = x + "px";
+      k.addEventListener("pointerdown", e => { e.preventDefault(); press(note, oct, k); });
+      k.addEventListener("pointerup", () => release());
+      k.addEventListener("pointerleave", () => release());
+      kb.appendChild(k);
+      x += 52;
+      if (BLACK_AFTER[note] && i < WHITE.length-1) {
+        const b = document.createElement("div");
+        b.className = "black";
+        b.style.left = (x - 17) + "px";
+        const sharp = note + "#";
+        b.dataset.note = sharp + oct;
+        b.addEventListener("pointerdown", e => { e.preventDefault(); press(sharp, oct, b); });
+        b.addEventListener("pointerup", () => release());
+        b.addEventListener("pointerleave", () => release());
+        kb.appendChild(b);
+      }
+    });
+  }
+  kb.style.width = x + "px";
+}
+function press(note, oct, el) {
+  if (!ctx) { ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.25; master.connect(ctx.destination); }
+  if (ctx.state === "suspended") ctx.resume();
+  release();
+  el.classList.add("down");
+  const f = freq(note[0], parseInt(note.slice(-1)));
+  let o;
+  if (preset === "string") o = makeString(f);
+  else if (preset === "organ") o = makeOrgan(f);
+  else if (preset === "ocarina") o = makeOcarina(f);
+  else o = makeGuitar(f);
+  o.gain.connect(master);
+  o.start(ctx.currentTime);
+  active = o;
+  document.getElementById("status").textContent = note + " &middot; " + Math.round(f) + " Hz";
+}
+function release() {
+  document.querySelectorAll(".down").forEach(k => k.classList.remove("down"));
+  if (!active) return;
+  const t = ctx.currentTime;
+  active.gain.gain.cancelScheduledValues(t);
+  active.gain.gain.setTargetAtTime(0, t, 0.08);
+  const ref = active;
+  setTimeout(() => { try { ref.stop(); } catch(e){} }, 400);
+  active = null;
+  document.getElementById("status").textContent = "";
+}
+function makeString(f) {
+  const g = ctx.createGain();
+  const o1 = ctx.createOscillator(); o1.type = "sawtooth"; o1.frequency.value = f;
+  const o2 = ctx.createOscillator(); o2.type = "triangle"; o2.frequency.value = f * 1.002;
+  const lfo = ctx.createOscillator(); lfo.frequency.value = 5.5;
+  const lfoG = ctx.createGain(); lfoG.gain.value = 3;
+  lfo.connect(lfoG); lfoG.connect(o1.frequency);
+  const filt = ctx.createBiquadFilter(); filt.type = "lowpass"; filt.frequency.value = 1800; filt.Q.value = 1.2;
+  o1.connect(filt); o2.connect(filt); filt.connect(g);
+  g.gain.setValueAtTime(0, ctx.currentTime);
+  g.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.6);
+  return { start(t){ o1.start(t); o2.start(t); lfo.start(t); }, stop(){ o1.stop(); o2.stop(); lfo.stop(); }, gain: g };
+}
+function makeOrgan(f) {
+  const g = ctx.createGain();
+  return organVoice(f, g);
+}
+function organVoice(f, g) {
+  const oscs = [];
+  [[1,1],[2,0.45],[3,0.22],[4,0.1]].forEach(([r,v]) => {
+    const o = ctx.createOscillator(); o.type = "square"; o.frequency.value = f*r;
+    const vg = ctx.createGain(); vg.gain.value = v;
+    o.connect(vg); vg.connect(g); oscs.push(o);
+  });
+  g.gain.setValueAtTime(0.9, ctx.currentTime);
+  return { start(t){ oscs.forEach(o=>o.start(t)); }, stop(){ oscs.forEach(o=>{try{o.stop()}catch(e){}}) }, gain: g };
+}
+function makeOcarina(f) {
+  const g = ctx.createGain();
+  const o = ctx.createOscillator(); o.type = "sine"; o.frequency.value = f;
+  const fm = ctx.createOscillator(); fm.frequency.value = 12;
+  const fmG = ctx.createGain(); fmG.gain.value = 8;
+  fm.connect(fmG); fmG.connect(o.frequency);
+  const filt = ctx.createBiquadFilter(); filt.type = "bandpass"; filt.frequency.value = f*1.5; filt.Q.value = 6;
+  o.connect(filt); filt.connect(g);
+  g.gain.setValueAtTime(0, ctx.currentTime);
+  g.gain.linearRampToValueAtTime(0.8, ctx.currentTime + 0.05);
+  return { start(t){ o.start(t); fm.start(t); }, stop(){ o.stop(); fm.stop(); }, gain: g };
+}
+function makeGuitar(f) {
+  const g = ctx.createGain();
+  const o1 = ctx.createOscillator(); o1.type = "sawtooth"; o1.frequency.value = f;
+  const o2 = ctx.createOscillator(); o2.type = "square"; o2.frequency.value = f*2.01;
+  const mix = ctx.createGain(); mix.gain.value = 0.5;
+  o1.connect(mix); o2.connect(mix);
+  const filt = ctx.createBiquadFilter(); filt.type = "lowpass"; filt.frequency.value = 2200;
+  mix.connect(filt); filt.connect(g);
+  g.gain.setValueAtTime(1, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 1.4);
+  return { start(t){ o1.start(t); o2.start(t); }, stop(){ try{o1.stop()}catch(e){} try{o2.stop()}catch(e){} }, gain: g };
+}
+document.querySelectorAll(".preset").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll(".preset").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    preset = b.dataset.p;
+  });
+});
+const keyMap = {a:"C",s:"D",d:"E",f:"F",g:"G",h:"A",j:"B",k:"C",l:"D",";":"E",
+                A:"C",S:"D",D:"E",F:"F",G:"G",H:"A",J:"B",K:"C",L:"D",":":"E",
+                z:"C",x:"D",c:"E",v:"F",b:"G",n:"A",m:"B",",":"C",
+                Z:"C",X:"D",C:"E",V:"F",B:"G",N:"A",M:"B","<":"C",
+                "1":"C#","2":"D#","4":"F#","5":"G#","6":"A#","8":"C#","9":"D#","-":"F#","=":"G#" };
+document.addEventListener("keydown", e => {
+  if (e.repeat) return;
+  const row = keyMap[e.key];
+  if (!row) return;
+  const isUpper = e.key === e.key.toUpperCase() && e.key.match(/[a-z]/i);
+  const targetOct = isUpper ? 2 : 1;
+  const note = row[0];
+  const sharp = row[1] || "";
+  const el = document.querySelector('[data-note="' + note + sharp + targetOct + '"]');
+  if (el) press(note + sharp, targetOct, el);
+});
+document.addEventListener("keyup", e => release());
+buildKeyboard();
+</script>
+</body>
+</html>

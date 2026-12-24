@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Master Desk</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { background:#1a1a2e; color:#e0e0e0; font-family:Georgia,serif; display:flex; flex-direction:column; align-items:center; min-height:100vh; padding:20px; }
+  h1 { font-size:1.4rem; letter-spacing:3px; margin-bottom:4px; color:#c9a227; }
+  .sub { font-size:0.85rem; color:#888; margin-bottom:18px; text-align:center; }
+  button, input { font-family:Georgia,serif; }
+  button { background:#16213e; border:1px solid #c9a227; color:#e0e0e0; padding:8px 14px; border-radius:6px; cursor:pointer; font-size:0.9rem; transition:all .15s; }
+  button:hover:not(:disabled) { background:#0f3460; }
+  button:disabled { opacity:.35; cursor:default; }
+  button.active { background:#c9a227; color:#1a1a2e; font-weight:bold; }
+  button.danger { border-color:#d9534f; }
+  button.danger:hover { background:#8b2e2e; }
+  input[type=text], input[type=url], input[type=number] { background:#1a1a2e; color:#e0e0e0; border:1px solid #c9a227; border-radius:4px; padding:7px 9px; font-size:0.95rem; }
+  input[type=range] { accent-color:#c9a227; width:160px; }
+  input[type=number] { width:68px; }
+  .bar { width:100%; max-width:1500px; background:#16213e; border:1px solid #2a3558; border-radius:8px; padding:12px; margin-bottom:14px; display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; }
+  .bar .lbl { font-size:0.8rem; color:#c9a227; letter-spacing:1.5px; }
+  .bar .grp { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .bar .sep { flex:1; }
+  #urlInput { flex:1 1 260px; min-width:200px; }
+  #nameInput { flex:0 1 200px; }
+  .seg { display:flex; }
+  .seg button { border-radius:0; }
+  .seg button:first-child { border-radius:6px 0 0 6px; }
+  .seg button:last-child { border-radius:0 6px 6px 0; border-left:none; }
+  #status { width:100%; max-width:1500px; min-height:1.3em; font-size:0.8rem; color:#4a9; margin-bottom:12px; text-align:center; }
+  #status.err { color:#e07a7a; }
+  #rack { width:100%; max-width:1500px; display:grid; gap:16px; grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  #rack.stack { grid-template-columns:minmax(0, 1fr); }
+  #rack .empty { grid-column:1 / -1; text-align:center; color:#888; padding:40px 10px; border:1px dashed #2a3558; border-radius:8px; }
+  .bay { background:#16213e; border:1px solid #2a3558; border-radius:8px; overflow:hidden; display:flex; flex-direction:column; min-width:0; }
+  .bay.muted { border-color:#d9534f; }
+  .bay-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:8px 10px; background:#0f3460; border-bottom:1px solid #2a3558; }
+  .bay-title { display:flex; align-items:baseline; gap:8px; min-width:0; flex:1 1 180px; }
+  .bay-name { color:#c9a227; font-size:1rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bay-url { color:#9aa; font-size:0.75rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tag { display:none; font-size:0.68rem; letter-spacing:1px; background:#8b2e2e; color:#fff; border-radius:3px; padding:1px 6px; }
+  .bay.muted .tag { display:inline-block; }
+  .bay-ctrls { display:flex; flex-wrap:wrap; gap:5px; }
+  .bay-ctrls button, .bay-ctrls a { font-size:0.75rem; padding:4px 8px; }
+  .bay-ctrls a { background:#16213e; border:1px solid #c9a227; color:#e0e0e0; border-radius:6px; text-decoration:none; display:inline-flex; align-items:center; }
+  .bay-ctrls a:hover { background:#0f3460; }
+  .bay-ctrls button.is-muted { background:#8b2e2e; border-color:#d9534f; color:#fff; }
+  .bay-body { position:relative; background:#1a1a2e; }
+  .bay-body iframe { display:block; width:100%; height:560px; border:0; background:#1a1a2e; transition:opacity .2s; }
+  .bay.size-tall .bay-body iframe { height:860px; }
+  .bay.size-collapsed .bay-body { display:none; }
+  .bay.muted .bay-body iframe { opacity:.45; }
+  .muted-overlay { display:none; position:absolute; inset:0; background:rgba(26,26,46,.35); pointer-events:none; }
+  .bay.muted .muted-overlay { display:block; }
+  footer { width:100%; max-width:1500px; margin-top:22px; color:#888; font-size:0.82rem; }
+  details { background:#16213e; border:1px solid #2a3558; border-radius:8px; padding:10px 14px; }
+  summary { cursor:pointer; color:#c9a227; letter-spacing:1px; }
+  details p { margin-top:10px; line-height:1.5; }
+  pre { margin-top:8px; background:#1a1a2e; border:1px solid #2a3558; border-radius:6px; padding:10px; overflow-x:auto; color:#e0e0e0; font-family:Consolas,Menlo,monospace; font-size:0.78rem; line-height:1.45; }
+  .foot-note { margin-top:12px; text-align:center; color:#666; font-size:0.78rem; }
+  @media (max-width: 1000px) {
+    #rack { grid-template-columns:minmax(0, 1fr); }
+  }
+  @media (max-width: 600px) {
+    body { padding:14px 10px; }
+    input[type=range] { width:120px; }
+  }
+</style>
+</head>
+<body>
+<h1>MASTER DESK</h1>
+<div class="sub">Plug-and-play rack for web synths, drum machines &amp; sequencers</div>
+
+<div class="bar" id="plugBar">
+  <span class="lbl">PLUG IN MODULE</span>
+  <input type="text" id="urlInput" placeholder="Module URL or path, e.g. ./my_synth.html or https://..." autocomplete="off" spellcheck="false" aria-label="Module URL">
+  <input type="text" id="nameInput" placeholder="Module name (optional)" autocomplete="off" maxlength="60" aria-label="Module name">
+  <button id="plugBtn">Plug In</button>
+  <span class="sep"></span>
+  <button id="resetBtn" class="danger" title="Restore the default two modules">Reset Rack</button>
+</div>
+
+<div class="bar" id="transport">
+  <span class="lbl">MASTER TRANSPORT</span>
+  <div class="grp">
+    <button id="playAllBtn">&#9654; Play All</button>
+    <button id="stopAllBtn">&#9632; Stop All</button>
+  </div>
+  <div class="grp">
+    <label class="lbl" for="tempo">TEMPO</label>
+    <input type="range" id="tempo" min="40" max="300" step="1" value="112">
+    <input type="number" id="tempoNum" min="40" max="300" step="1" value="112" aria-label="Master tempo in BPM">
+    <span style="font-size:0.8rem;color:#888;">BPM</span>
+  </div>
+  <span class="sep"></span>
+  <div class="grp">
+    <span class="lbl">LAYOUT</span>
+    <div class="seg">
+      <button id="layoutGrid" data-layout="grid">Grid</button>
+      <button id="layoutStack" data-layout="stack">Stack</button>
+    </div>
+  </div>
+</div>
+
+<div id="status"></div>
+<div id="rack"></div>
+
+<footer>
+  <details>
+    <summary>How to build compatible modules</summary>
+    <p>The Master Desk talks to each plugged-in module by sending <code>postMessage</code> events. A module only needs to listen for these four actions to follow the master transport:</p>
+    <pre>window.addEventListener("message", function (e) {
+  var d = e.data;
+  if (!d || d.source !== "master-desk") return;
+  switch (d.action) {
+    case "play":   // d.bpm is the master tempo: set tempo, then start if not playing
+      break;
+    case "stop":   // stop playback
+      break;
+    case "tempo":  // d.bpm: update tempo (clamp to 40-300)
+      break;
+    case "mute":   // d.muted is true or false: silence / restore this module's output
+      break;
+  }
+});</pre>
+    <p>Modules can be a relative path next to this file (e.g. <code>./lowline_synth.html</code>) or any <code>http://</code> / <code>https://</code> URL. Modules that ignore these messages still load and can be played by hand; some sites refuse to be embedded in a frame, in which case use <b>Pop Out</b>. Browsers only allow sound after a click, so tap inside a module once if it stays silent.</p>
+  </details>
+  <div class="foot-note">Rack, layout and tempo are saved in this browser.</div>
+</footer>
+
+<script>
+"use strict";
+const STORE_KEY = "master-desk-rack-v1";
+const DEFAULT_MODULES = [
+  { name: "Lowline Mono Synth", url: "./lowline_synth.html" },
+  { name: "Drumline Drum Machine", url: "./drumline.html" }
+];
+const SIZES = ["compact", "tall", "collapsed"];
+
+let uidCounter = 0;
+let masterPlaying = false;
+let state = loadState();
+const frames = {}; // module id -> iframe
+
+function uid() { uidCounter++; return "m" + Date.now().toString(36) + uidCounter; }
+
+function defaults() {
+  return { tempo: 112, layout: "grid", modules: DEFAULT_MODULES.map(m => ({ id: uid(), name: m.name, url: m.url, muted: false, size: "compact" })) };
+}
+
+function clampBpm(v, fallback) {
+  let n = Math.round(Number(v));
+  if (!isFinite(n)) n = fallback;
+  return Math.max(40, Math.min(300, n));
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return defaults();
+    const s = JSON.parse(raw);
+    if (!s || !Array.isArray(s.modules)) return defaults();
+    const mods = [];
+    s.modules.forEach(m => {
+      if (!m || typeof m.url !== "string") return;
+      const url = validateUrl(m.url);
+      if (!url) return;
+      mods.push({
+        id: typeof m.id === "string" ? m.id : uid(),
+        name: (typeof m.name === "string" && m.name.trim()) ? m.name.trim().slice(0, 60) : nameFromUrl(url),
+        url: url,
+        muted: !!m.muted,
+        size: SIZES.indexOf(m.size) >= 0 ? m.size : "compact"
+      });
+    });
+    return { tempo: clampBpm(s.tempo, 112), layout: s.layout === "stack" ? "stack" : "grid", modules: mods };
+  } catch (e) { return defaults(); }
+}
+
+function saveState() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+function status(msg, isErr) {
+  const el = document.getElementById("status");
+  el.textContent = msg || "";
+  el.classList.toggle("err", !!isErr);
+}
+
+/* ---------- URL validation ---------- */
+function validateUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  // Strip whitespace/control chars before checking the scheme, so "java\nscript:" can't slip through.
+  const probe = s.replace(/[\s\u0000-\u001f\u007f]+/g, "");
+  const scheme = /^([a-z][a-z0-9+.\-]*):/i.exec(probe);
+  if (scheme) {
+    const sc = scheme[1].toLowerCase();
+    if (sc !== "http" && sc !== "https") return null;
+    try { const u = new URL(probe); if (u.protocol !== "http:" && u.protocol !== "https:") return null; }
+    catch (e) { return null; }
+    return probe;
+  }
+  if (/^[\\]/.test(probe)) return null; // no UNC-style paths
+  return s;
+}
+
+function nameFromUrl(url) {
+  try {
+    const u = new URL(url, location.href);
+    let p = u.pathname.split("/").filter(Boolean).pop() || u.hostname;
+    p = decodeURIComponent(p).replace(/\.html?$/i, "").replace(/[_\-]+/g, " ").trim();
+    if (!p) return u.hostname || "Module";
+    return p.replace(/\b\w/g, c => c.toUpperCase());
+  } catch (e) { return "Module"; }
+}
+
+function shortUrl(url) {
+  if (url.length <= 48) return url;
+  return url.slice(0, 30) + "\u2026" + url.slice(-15);
+}
+
+/* ---------- messaging ---------- */
+function post(mod, msg) {
+  const f = frames[mod.id];
+  if (!f || !f.contentWindow) return;
+  try { f.contentWindow.postMessage(msg, "*"); } catch (e) {}
+}
+function broadcast(msg) { state.modules.forEach(m => post(m, msg)); }
+
+function syncFrame(mod) {
+  post(mod, { source: "master-desk", action: "tempo", bpm: state.tempo });
+  post(mod, { source: "master-desk", action: "mute", muted: !!mod.muted });
+  if (masterPlaying) post(mod, { source: "master-desk", action: "play", bpm: state.tempo });
+}
+
+/* ---------- rendering ---------- */
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function render() {
+  const rack = document.getElementById("rack");
+  rack.innerHTML = "";
+  Object.keys(frames).forEach(k => delete frames[k]);
+  rack.classList.toggle("stack", state.layout === "stack");
+  document.getElementById("layoutGrid").classList.toggle("active", state.layout === "grid");
+  document.getElementById("layoutStack").classList.toggle("active", state.layout === "stack");
+
+  if (!state.modules.length) {
+    rack.appendChild(el("div", "empty", "No modules plugged in. Paste a module URL above and press Plug In, or use Reset Rack."));
+    return;
+  }
+  state.modules.forEach((mod, idx) => rack.appendChild(buildBay(mod, idx)));
+}
+
+function sizeLabel(size) {
+  return size === "compact" ? "Expand" : size === "tall" ? "Collapse" : "Show";
+}
+
+function buildBay(mod, idx) {
+  const bay = el("section", "bay size-" + mod.size + (mod.muted ? " muted" : ""));
+  bay.dataset.id = mod.id;
+
+  const head = el("div", "bay-head");
+  const title = el("div", "bay-title");
+  title.appendChild(el("span", "bay-name", mod.name));
+  const urlSpan = el("span", "bay-url", shortUrl(mod.url));
+  urlSpan.title = mod.url;
+  title.appendChild(urlSpan);
+  title.appendChild(el("span", "tag", "MUTED"));
+  head.appendChild(title);
+
+  const ctrls = el("div", "bay-ctrls");
+  const mkBtn = (label, titleText, fn, cls) => {
+    const b = el("button", cls || "", label);
+    b.type = "button";
+    if (titleText) b.title = titleText;
+    b.addEventListener("click", fn);
+    ctrls.appendChild(b);
+    return b;
+  };
+  const muteBtn = mkBtn(mod.muted ? "Unmute" : "Mute", "Mute / unmute this module", () => toggleMute(mod.id));
+  if (mod.muted) muteBtn.classList.add("is-muted");
+  const sizeBtn = mkBtn(sizeLabel(mod.size), "Cycle height: compact, tall, collapsed", () => cycleSize(mod.id));
+  sizeBtn.dataset.role = "size";
+  const up = mkBtn("\u25b2", "Move up", () => move(mod.id, -1));
+  up.disabled = idx === 0;
+  up.setAttribute("aria-label", "Move up");
+  const down = mkBtn("\u25bc", "Move down", () => move(mod.id, 1));
+  down.disabled = idx === state.modules.length - 1;
+  down.setAttribute("aria-label", "Move down");
+  mkBtn("Reload", "Reload this module", () => reload(mod.id));
+  const pop = el("a", "", "Pop Out \u2197");
+  pop.href = mod.url;
+  pop.target = "_blank";
+  pop.rel = "noopener noreferrer";
+  pop.title = "Open this module in a new tab";
+  ctrls.appendChild(pop);
+  mkBtn("Unplug", "Remove this module from the rack", () => unplug(mod.id), "danger");
+  head.appendChild(ctrls);
+  bay.appendChild(head);
+
+  const body = el("div", "bay-body");
+  const iframe = document.createElement("iframe");
+  iframe.src = mod.url;
+  iframe.title = mod.name;
+  iframe.setAttribute("allow", "autoplay; midi");
+  iframe.addEventListener("load", () => {
+    // Only sync if this iframe is still the live one for the module.
+    if (frames[mod.id] === iframe) setTimeout(() => { if (frames[mod.id] === iframe) syncFrame(mod); }, 50);
+  });
+  frames[mod.id] = iframe;
+  body.appendChild(iframe);
+  body.appendChild(el("div", "muted-overlay"));
+  bay.appendChild(body);
+  return bay;
+}
+
+function findMod(id) { return state.modules.find(m => m.id === id); }
+
+/* ---------- module actions ---------- */
+function plugIn() {
+  const urlEl = document.getElementById("urlInput");
+  const nameEl = document.getElementById("nameInput");
+  const raw = urlEl.value.trim();
+  if (!raw) { status("Enter a module URL or path first.", true); urlEl.focus(); return; }
+  const url = validateUrl(raw);
+  if (!url) { status("That URL isn't allowed. Use a relative path like ./my_synth.html or an http:// or https:// link.", true); return; }
+  const name = nameEl.value.trim().slice(0, 60) || nameFromUrl(url);
+  state.modules.push({ id: uid(), name: name, url: url, muted: false, size: "compact" });
+  saveState();
+  render();
+  urlEl.value = "";
+  nameEl.value = "";
+  status("Plugged in \u00b7 " + name);
+}
+
+function unplug(id) {
+  const mod = findMod(id);
+  if (!mod) return;
+  state.modules = state.modules.filter(m => m.id !== id);
+  saveState();
+  render();
+  status("Unplugged \u00b7 " + mod.name);
+}
+
+function toggleMute(id) {
+  const mod = findMod(id);
+  if (!mod) return;
+  mod.muted = !mod.muted;
+  saveState();
+  post(mod, { source: "master-desk", action: "mute", muted: mod.muted });
+  const bay = document.querySelector('.bay[data-id="' + id + '"]');
+  if (bay) {
+    bay.classList.toggle("muted", mod.muted);
+    const b = bay.querySelector(".bay-ctrls button");
+    b.textContent = mod.muted ? "Unmute" : "Mute";
+    b.classList.toggle("is-muted", mod.muted);
+  }
+  status((mod.muted ? "Muted \u00b7 " : "Unmuted \u00b7 ") + mod.name);
+}
+
+function cycleSize(id) {
+  const mod = findMod(id);
+  if (!mod) return;
+  mod.size = SIZES[(SIZES.indexOf(mod.size) + 1) % SIZES.length];
+  saveState();
+  const bay = document.querySelector('.bay[data-id="' + id + '"]');
+  if (bay) {
+    SIZES.forEach(s => bay.classList.remove("size-" + s));
+    bay.classList.add("size-" + mod.size);
+    const b = bay.querySelector('[data-role="size"]');
+    if (b) b.textContent = sizeLabel(mod.size);
+  }
+}
+
+function move(id, dir) {
+  const i = state.modules.findIndex(m => m.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= state.modules.length) return;
+  const tmp = state.modules[i];
+  state.modules[i] = state.modules[j];
+  state.modules[j] = tmp;
+  saveState();
+  // Move the bay DOM node instead of re-rendering, so iframes keep their audio state.
+  const rack = document.getElementById("rack");
+  // After the swap, index j holds the moved module and index i holds its neighbour.
+  const movedBay = rack.querySelector('.bay[data-id="' + state.modules[j].id + '"]');
+  const otherBay = rack.querySelector('.bay[data-id="' + state.modules[i].id + '"]');
+  if (movedBay && otherBay) {
+    if (dir < 0) rack.insertBefore(movedBay, otherBay); else rack.insertBefore(otherBay, movedBay);
+  }
+  updateMoveButtons();
+}
+
+function updateMoveButtons() {
+  const bays = Array.from(document.querySelectorAll("#rack .bay"));
+  bays.forEach((bay, idx) => {
+    const btns = bay.querySelectorAll(".bay-ctrls button");
+    // order: mute, size, up, down, reload, unplug
+    if (btns[2]) btns[2].disabled = idx === 0;
+    if (btns[3]) btns[3].disabled = idx === bays.length - 1;
+  });
+}
+
+function reload(id) {
+  const mod = findMod(id);
+  const f = frames[id];
+  if (!mod || !f) return;
+  f.src = mod.url;
+  status("Reloaded \u00b7 " + mod.name);
+}
+
+function resetRack() {
+  const tempo = state.tempo, layout = state.layout;
+  state = defaults();
+  state.tempo = tempo;
+  state.layout = layout;
+  masterPlaying = false;
+  setTransportButtons();
+  saveState();
+  render();
+  status("Rack reset to the default Lowline + Drumline modules");
+}
+
+/* ---------- transport ---------- */
+function setTransportButtons() {
+  document.getElementById("playAllBtn").classList.toggle("active", masterPlaying);
+}
+
+function playAll() {
+  masterPlaying = true;
+  setTransportButtons();
+  broadcast({ source: "master-desk", action: "play", bpm: state.tempo });
+  status("Play All \u00b7 " + state.tempo + " BPM \u00b7 sent to " + state.modules.length + " module" + (state.modules.length === 1 ? "" : "s"));
+}
+function stopAll() {
+  masterPlaying = false;
+  setTransportButtons();
+  broadcast({ source: "master-desk", action: "stop" });
+  status("Stop All \u00b7 sent to " + state.modules.length + " module" + (state.modules.length === 1 ? "" : "s"));
+}
+
+const tempoSlider = document.getElementById("tempo");
+const tempoNum = document.getElementById("tempoNum");
+function setMasterTempo(v, fromInput) {
+  if (fromInput && String(v).trim() === "") return;
+  const n = clampBpm(v, state.tempo);
+  state.tempo = n;
+  tempoSlider.value = String(n);
+  if (!fromInput || n !== Math.round(Number(v))) tempoNum.value = String(n);
+  saveState();
+  broadcast({ source: "master-desk", action: "tempo", bpm: n });
+  status("Master tempo \u00b7 " + n + " BPM");
+}
+
+function setLayout(l) {
+  state.layout = l === "stack" ? "stack" : "grid";
+  saveState();
+  document.getElementById("rack").classList.toggle("stack", state.layout === "stack");
+  document.getElementById("layoutGrid").classList.toggle("active", state.layout === "grid");
+  document.getElementById("layoutStack").classList.toggle("active", state.layout === "stack");
+}
+
+/* ---------- wiring ---------- */
+document.getElementById("plugBtn").addEventListener("click", plugIn);
+["urlInput", "nameInput"].forEach(id => {
+  document.getElementById(id).addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); plugIn(); }
+  });
+});
+document.getElementById("resetBtn").addEventListener("click", resetRack);
+document.getElementById("playAllBtn").addEventListener("click", playAll);
+document.getElementById("stopAllBtn").addEventListener("click", stopAll);
+tempoSlider.addEventListener("input", () => setMasterTempo(tempoSlider.value, false));
+tempoNum.addEventListener("input", () => setMasterTempo(tempoNum.value, true));
+tempoNum.addEventListener("change", () => { setMasterTempo(tempoNum.value, false); tempoNum.value = String(state.tempo); });
+tempoNum.addEventListener("blur", () => { setMasterTempo(tempoNum.value, false); tempoNum.value = String(state.tempo); });
+document.getElementById("layoutGrid").addEventListener("click", () => setLayout("grid"));
+document.getElementById("layoutStack").addEventListener("click", () => setLayout("stack"));
+
+tempoSlider.value = String(state.tempo);
+tempoNum.value = String(state.tempo);
+render();
+status(state.modules.length + " module" + (state.modules.length === 1 ? "" : "s") + " in the rack \u00b7 " + state.tempo + " BPM");
+</script>
+</body>
+</html>
