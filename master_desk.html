@@ -81,7 +81,7 @@
   <input type="text" id="nameInput" placeholder="Module name (optional)" autocomplete="off" maxlength="60" aria-label="Module name">
   <button id="plugBtn">Plug In</button>
   <span class="sep"></span>
-  <button id="resetBtn" class="danger" title="Restore the default four modules">Reset Rack</button>
+  <button id="resetBtn" class="danger" title="Restore the default five modules">Reset Rack</button>
 </div>
 
 <div class="bar" id="transport">
@@ -134,13 +134,15 @@
 
 <script>
 "use strict";
-const STORE_KEY = "master-desk-rack-v2";
-const LEGACY_STORE_KEY = "master-desk-rack-v1";
+const STORE_KEY = "master-desk-rack-v3";
+const LEGACY_STORE_KEY_V2 = "master-desk-rack-v2";
+const LEGACY_STORE_KEY_V1 = "master-desk-rack-v1";
 const DEFAULT_MODULES = [
   { name: "Lowline Mono Synth", url: "./lowline_synth.html" },
   { name: "Drumline Drum Machine", url: "./drumline.html" },
   { name: "Choirline 12-Bit Choir", url: "./choirline.html" },
-  { name: "Micline 12-Bit Mic Sampler", url: "./micline.html" }
+  { name: "Micline 12-Bit Mic Sampler", url: "./micline.html" },
+  { name: "Character Engine", url: "./character_engine.html" }
 ];
 const SIZES = ["compact", "tall", "collapsed"];
 
@@ -208,11 +210,19 @@ function loadState() {
       const parsed = parseSavedState(raw);
       if (parsed) return parsed;
     }
-    const legacy = localStorage.getItem(LEGACY_STORE_KEY);
-    if (legacy) {
-      const parsed = parseSavedState(legacy);
+    const legacyV2 = localStorage.getItem(LEGACY_STORE_KEY_V2);
+    if (legacyV2) {
+      const parsed = parseSavedState(legacyV2);
       if (parsed) {
-        parsed.modules = appendMissingDefaults(parsed.modules, ["choirline.html", "micline.html"]);
+        parsed.modules = appendMissingDefaults(parsed.modules, ["character_engine.html"]);
+        return parsed;
+      }
+    }
+    const legacyV1 = localStorage.getItem(LEGACY_STORE_KEY_V1);
+    if (legacyV1) {
+      const parsed = parseSavedState(legacyV1);
+      if (parsed) {
+        parsed.modules = appendMissingDefaults(parsed.modules, ["choirline.html", "micline.html", "character_engine.html"]);
         return parsed;
       }
     }
@@ -467,7 +477,7 @@ function resetRack() {
   setTransportButtons();
   saveState();
   render();
-  status("Rack reset to the default Lowline, Drumline, Choirline, and Micline modules");
+  status("Rack reset to the default Lowline, Drumline, Choirline, Micline, and Character Engine modules");
 }
 
 /* ---------- transport ---------- */

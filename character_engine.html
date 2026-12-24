@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Character Engine - Dual-Stage Vintage Sampler &amp; Drum Machine Signal Chain</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { background:#1a1a2e; color:#e0e0e0; font-family:Georgia,serif; display:flex; flex-direction:column; align-items:center; min-height:100vh; padding:20px; }
+  h1 { font-size:1.4rem; letter-spacing:3px; margin-bottom:4px; color:#c9a227; }
+  .sub { font-size:0.85rem; color:#888; margin-bottom:18px; text-align:center; }
+  button { font-family:Georgia,serif; background:#16213e; border:1px solid #c9a227; color:#e0e0e0; padding:8px 14px; border-radius:6px; cursor:pointer; font-size:0.9rem; transition:all .15s; }
+  button:hover:not(:disabled) { background:#0f3460; }
+  button:disabled { opacity:.35; cursor:default; }
+  button.active { background:#c9a227; color:#1a1a2e; font-weight:bold; }
+  select { font-family:Georgia,serif; background:#1a1a2e; border:1px solid #c9a227; color:#e0e0e0; padding:6px 8px; border-radius:6px; font-size:0.9rem; max-width:100%; }
+  .panel { width:100%; max-width:960px; }
+  .box { background:#16213e; border:1px solid #2a3558; border-radius:8px; padding:12px; margin-bottom:14px; }
+  .box h2 { font-size:0.75rem; letter-spacing:2px; color:#c9a227; font-weight:normal; margin-bottom:8px; text-align:center; }
+  input[type=range] { accent-color:#c9a227; }
+  .tabs { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-bottom:12px; }
+  .srcpane { display:none; }
+  .srcpane.show { display:block; }
+  .row { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 12px; }
+  .row + .row { margin-top:10px; }
+  .lbl { font-size:0.8rem; color:#c9a227; letter-spacing:1px; }
+  .readout { font-size:0.82rem; color:#e0e0e0; font-variant-numeric:tabular-nums; }
+  .ctl { display:flex; align-items:center; gap:8px; }
+  .ctl label { font-size:0.8rem; color:#c9a227; letter-spacing:1px; min-width:86px; }
+  .ctl input[type=range] { flex:1; min-width:70px; }
+  .ctl .val { font-size:0.78rem; color:#e0e0e0; min-width:62px; text-align:right; font-variant-numeric:tabular-nums; }
+  #drop { border:1px dashed #c9a227; border-radius:8px; padding:14px; text-align:center; margin-top:10px; font-size:0.85rem; color:#9aa; transition:background .15s; }
+  #drop.over { background:#0f3460; color:#e0e0e0; }
+  .meter { flex:1; min-width:140px; max-width:360px; height:14px; background:#1a1a2e; border:1px solid #2a3558; border-radius:4px; overflow:hidden; position:relative; }
+  .meter .bar { position:absolute; left:0; top:0; bottom:0; width:0%; background:linear-gradient(90deg, #4a9, #c9a227, #d9534f); }
+  #flowbox { background:#0f3460; border-color:#c9a227; }
+  #flow { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; margin-bottom:10px; }
+  .fnode { border:1px solid #2a3558; background:#16213e; border-radius:6px; padding:6px 10px; font-size:0.8rem; letter-spacing:1px; text-align:center; min-width:70px; }
+  .fnode.stage { border-color:#c9a227; color:#c9a227; }
+  .fnode.byp { opacity:.5; text-decoration:line-through; }
+  .fnode small { display:block; font-size:0.62rem; color:#9aa; letter-spacing:1px; text-decoration:none; }
+  .farrow { color:#c9a227; font-size:1rem; }
+  #chainPresets { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:8px; }
+  #chainPresets button { padding:6px 12px; font-size:0.82rem; }
+  .stages { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; margin-bottom:14px; }
+  .stages .box { margin-bottom:0; }
+  .stagehead { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+  .stagehead h2 { margin:0; text-align:left; font-size:0.85rem; }
+  .stagehead button { padding:4px 12px; font-size:0.8rem; }
+  .stage select { width:100%; margin-bottom:6px; }
+  .mdesc { font-size:0.74rem; color:#9aa; min-height:2.6em; margin-bottom:8px; line-height:1.35; }
+  .stage .controls { display:grid; grid-template-columns:1fr; gap:8px; }
+  .rpmrow { margin-top:8px; display:flex; justify-content:center; }
+  .rpmrow button { padding:5px 12px; font-size:0.8rem; }
+  .rpmrow.hidden { display:none; }
+  .mastergrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:10px 18px; align-items:center; }
+  .grwrap { display:flex; align-items:center; gap:8px; }
+  .grwrap label { font-size:0.8rem; color:#c9a227; letter-spacing:1px; min-width:86px; }
+  #grMeter { flex:1; height:14px; background:#1a1a2e; border:1px solid #2a3558; border-radius:4px; overflow:hidden; position:relative; }
+  #grBar { position:absolute; right:0; top:0; bottom:0; width:0%; background:linear-gradient(90deg, #c9a227, #d9534f); transition:width .05s linear; }
+  #grVal { font-size:0.78rem; min-width:58px; text-align:right; font-variant-numeric:tabular-nums; }
+  #scope { width:100%; height:140px; display:block; background:#16213e; border:1px solid #2a3558; border-radius:6px; margin-top:10px; }
+  .hint { margin-top:6px; font-size:0.8rem; color:#666; text-align:center; line-height:1.5; }
+  #status { margin-top:8px; font-size:0.75rem; color:#4a9; min-height:1.2em; text-align:center; }
+  #status.err { color:#e07a7a; }
+  @media (max-width: 720px) {
+    body { padding:14px 10px; }
+    .stages { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<h1>CHARACTER ENGINE</h1>
+<div class="sub">Dual-Stage Vintage Sampler &amp; Drum Machine Signal Chain</div>
+
+<div class="panel">
+  <div class="box" id="srcbox">
+    <h2>AUDIO SOURCE</h2>
+    <div class="tabs" id="srcTabs">
+      <button class="active" data-src="demo" id="tabDemo">Built-in Demo Break</button>
+      <button data-src="file" id="tabFile">Audio File</button>
+      <button data-src="mic" id="tabMic">Live Mic</button>
+    </div>
+
+    <div class="srcpane show" id="paneDemo">
+      <div class="row">
+        <button id="demoPlay">&#9654; Play</button>
+        <button id="demoStop">&#9632; Stop</button>
+        <div class="ctl" style="flex:1; min-width:220px; max-width:420px"><label>TEMPO</label><input type="range" id="tempo" min="40" max="300" step="1" value="90"><span class="val" id="tempoV">90 BPM</span></div>
+      </div>
+      <div class="row">
+        <span class="lbl">PATTERN</span>
+        <button class="pat active" data-pat="boombap">Boom-Bap</button>
+        <button class="pat" data-pat="electro">Electro</button>
+        <button class="pat" data-pat="jungle">Jungle Break</button>
+      </div>
+    </div>
+
+    <div class="srcpane" id="paneFile">
+      <div class="row">
+        <button id="filePick">Choose Audio File&hellip;</button>
+        <input type="file" id="fileInput" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.aac" style="display:none">
+        <button id="filePlay" disabled>&#9654; Play</button>
+        <button id="fileStop" disabled>&#9632; Stop</button>
+        <button id="fileLoop" class="active">Loop: On</button>
+      </div>
+      <div id="drop">or drag &amp; drop a WAV / MP3 / OGG file here</div>
+      <div class="row"><span class="readout" id="fileInfo">No file loaded</span></div>
+    </div>
+
+    <div class="srcpane" id="paneMic">
+      <div class="row">
+        <button id="micBtn">Enable Microphone</button>
+        <button id="micMonitor">Monitor: Off</button>
+        <span class="lbl">INPUT</span>
+        <div class="meter"><div class="bar" id="micBar"></div></div>
+      </div>
+      <div class="hint">Monitor is off by default so the mic can't feed back through your speakers. Use headphones when monitoring.</div>
+    </div>
+  </div>
+
+  <div class="box" id="flowbox">
+    <h2>SIGNAL FLOW</h2>
+    <div id="flow"></div>
+    <div class="row">
+      <button id="swapBtn">Swap A &#8596; B</button>
+    </div>
+    <div id="chainPresets">
+      <button class="chain active" data-chain="sp808">SP-1200 &#8594; TR-808</button>
+      <button class="chain" data-chain="splinn">SP-1200 &#8594; LinnDrum</button>
+      <button class="chain" data-chain="s950909">Akai S950 &#8594; TR-909</button>
+      <button class="chain" data-chain="fairtape">Fairlight 8-Bit &#8594; 70s Tape</button>
+    </div>
+  </div>
+
+  <div class="stages">
+    <div class="box stage" id="stageA"></div>
+    <div class="box stage" id="stageB"></div>
+  </div>
+
+  <div class="box" id="masterbox">
+    <h2>MASTER OUTPUT</h2>
+    <div class="mastergrid">
+      <div class="ctl"><label>HEAVY COMP</label><input type="range" id="comp" min="0" max="100" step="1" value="40"><span class="val" id="compV">40%</span></div>
+      <div class="ctl"><label>MASTER VOL</label><input type="range" id="vol" min="0" max="100" step="1" value="80"><span class="val" id="volV">80%</span></div>
+      <div class="grwrap"><label>GR METER</label><div id="grMeter"><div id="grBar"></div></div><span id="grVal">0.0 dB</span></div>
+    </div>
+    <canvas id="scope" width="900" height="140"></canvas>
+  </div>
+
+  <div class="hint">Pick a source, press Play, then stack any two vintage machines. Each stage's Mix blends its character with the clean signal.</div>
+  <div id="status"></div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   CHARACTER ENGINE - Dual-Stage Vintage Sampler & Drum Machine Signal Chain
+   SOURCE (demo break / audio file / live mic)
+     -> STAGE A (one of 8 vintage machine signatures)
+     -> STAGE B (one of 8 vintage machine signatures)
+     -> heavy compressor -> makeup -> soft limiter -> master -> analyser -> out
+   Bit crunch: stepped WaveShaperNode quantization (works everywhere, incl.
+   file://) + fractional sample-and-hold aliasing via a Blob-loaded
+   AudioWorklet, falling back to a ScriptProcessor, then to no hold.
+   ===================================================================== */
+const AC = window.AudioContext || window.webkitAudioContext;
+const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const PITCH_45 = 33.333 / 45; // 45 rpm record played back at 33 1/3 rpm
+
+/* ---------------- machines ---------------- */
+const MACHINES = {
+  sp1200:   { name:"E-mu SP-1200",       bits:12, rate:26040, desc:"12-bit stepped quantization, 26.04 kHz sample-and-hold aliasing, warm SSM2044-style resonant lowpass, optional 45 RPM pitch-down." },
+  s950:     { name:"Akai S950",          bits:12, rate:30000, desc:"12-bit crunchy variable-rate aliasing, bright gritty midrange, subtle metallic ring-mod / comb flavor." },
+  mpc:      { name:"Akai MPC60 / 3000",  bits:12, rate:40000, desc:"Punchy 12-bit Roger Linn transient snap, warm low-mid bump, tight bus glue." },
+  tr808:    { name:"Roland TR-808",      bits:16, rate:0,     desc:"Deep analog sub-bass resonance boost (~55 Hz), warm asymmetric analog soft-clipping, smooth top rolloff." },
+  tr909:    { name:"Roland TR-909",      bits:16, rate:0,     desc:"Punchy attack transient emphasis, crisp 3.5-5.5 kHz presence snap, tight analog drive." },
+  linn:     { name:"LinnDrum / LM-1",    bits:8,  rate:28000, desc:"8-bit EPROM mid-forward grit, dry punchy 80s compression, woody resonant edge." },
+  fairlight:{ name:"Fairlight CMI (8-Bit)", bits:8, rate:16000, desc:"Raw 8-bit stepped quantization and dramatic lo-fi bandwidth aliasing." },
+  tape:     { name:"60s/70s Tape Machine", bits:16, rate:0,   desc:"Warm asymmetric tape saturation, variable wow & flutter pitch wobble, soft high rolloff, gentle gated hiss." }
+};
+const MACHINE_IDS = Object.keys(MACHINES);
+const CHAIN_PRESETS = {
+  sp808:    ["sp1200", "tr808"],
+  splinn:   ["sp1200", "linn"],
+  s950909:  ["s950", "tr909"],
+  fairtape: ["fairlight", "tape"]
+};
+
+const PATTERNS = {
+  boombap: { bpm:90, swing:0.58, steps:16,
+    kick:  [1,0,0,0, 0,0,0,1, 0,0,1,0, 0,0,0,0],
+    snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+    hat:   [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,1],
+    open:  [0,0,0,0, 0,0,1,0, 0,0,0,0, 0,0,1,0],
+    bass:  [33,0,0,0, 0,0,33,0, 0,0,36,0, 31,0,0,0],
+    chord: [[57,60,64], null] },
+  electro: { bpm:125, swing:0.5, steps:16,
+    kick:  [1,0,0,0, 1,0,0,1, 0,0,1,0, 1,0,0,0],
+    snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+    clap:  [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+    hat:   [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1],
+    open:  [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+    bass:  [36,0,36,0, 0,36,0,0, 39,0,0,36, 0,0,34,0],
+    chord: [null, null] },
+  jungle: { bpm:165, swing:0.5, steps:32,
+    kick:  [1,0,0,0, 0,0,0,0, 0,0,1,0, 0,0,0,0, 0,0,1,0, 0,0,0,0, 0,0,0,0, 1,0,0,0],
+    snare: [0,0,0,0, 1,0,0,0, 0,0,0,1, 0,0,1,0, 0,0,0,0, 1,0,0,0, 0,1,0,0, 0,0,1,0],
+    hat:   [1,0,1,1, 1,0,1,0, 1,1,1,0, 1,0,1,1, 1,0,1,1, 1,0,1,0, 1,1,1,0, 1,0,1,0],
+    open:  [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1],
+    bass:  [33,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,33,0, 0,0,0,0, 0,0,36,0, 0,0,0,0, 31,0,0,0],
+    chord: [null, null] }
+};
+
+const state = {
+  source: "demo",
+  pattern: "boombap",
+  bpm: 90,
+  demoPlaying: false,
+  filePlaying: false,
+  fileLoop: true,
+  fileName: "",
+  fileDur: 0,
+  micOn: false,
+  monitor: false,
+  comp: 40,
+  vol: 80,
+  muted: false,
+  deskMuted: false,
+  stages: [
+    { machine:"sp1200", bypass:false, drive:35, grit:40, cutoff:11000, res:20, mix:100, rpm45:false },
+    { machine:"tr808",  bypass:false, drive:40, grit:25, cutoff:12000, res:30, mix:100, rpm45:false }
+  ]
+};
+
+let ctx = null, eng = null, noiseBuf = null;
+let fileBuffer = null, fileSrc = null, fileStartedAt = 0, fileOffset = 0;
+let micStream = null, micSrc = null, micAnalyser = null, micSink = null;
+let demoTimer = null, demoNextTime = 0, demoStep = 0, demoVoices = [];
+
+function status(msg, err) { const s = $("status"); s.textContent = msg || ""; s.classList.toggle("err", !!err); }
+
+/* ---------------- curves ---------------- */
+function quantCurve(bits) {
+  const n = 4096, c = new Float32Array(n);
+  const levels = Math.pow(2, bits - 1);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    c[i] = clamp(Math.round(x * levels) / levels, -1, 1);
+  }
+  return c;
+}
+function driveCurve(amount, asym) {
+  // amount 0..1 ; asym adds even harmonics (warm asymmetric clipping)
+  const n = 2048, c = new Float32Array(n);
+  const k = 1 + amount * 9;
+  const norm = Math.tanh(k);
+  let dc = 0;
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    const bias = asym * amount * 0.25;
+    const y = (Math.tanh(k * (x + bias)) - Math.tanh(k * bias)) / norm;
+    c[i] = y;
+  }
+  return c;
+}
+function limiterCurve() {
+  const n = 2048, c = new Float32Array(n), th = 0.8;
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x);
+    const y = a <= th ? a : th + (1 - th) * Math.tanh((a - th) / (1 - th));
+    c[i] = Math.sign(x) * Math.min(y, 0.98);
+  }
+  return c;
+}
+function transientCurve() {
+  // gentle expansion of louder parts = attack emphasis
+  const n = 1024, c = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    c[i] = clamp(x * (1 + 0.6 * Math.abs(x)), -1, 1);
+  }
+  return c;
+}
+
+const WORKLET_SRC = [
+  "class CharHold extends AudioWorkletProcessor {",
+  "  static get parameterDescriptors(){ return [{name:'rate', defaultValue:26040, minValue:500, maxValue:192000, automationRate:'k-rate'}]; }",
+  "  constructor(){ super(); this.held=[0,0,0,0]; this.phase=1; }",
+  "  process(inputs, outputs, params){",
+  "    const inp = inputs[0], out = outputs[0];",
+  "    if (!out || !out.length) return true;",
+  "    const inc = Math.min(1, params.rate[0] / sampleRate);",
+  "    const n = out[0].length;",
+  "    for (let i = 0; i < n; i++) {",
+  "      if (this.phase >= 1) {",
+  "        this.phase -= 1;",
+  "        for (let ch = 0; ch < out.length; ch++) { const s = inp[ch] || inp[0]; this.held[ch] = s ? s[i] : 0; }",
+  "      }",
+  "      for (let ch = 0; ch < out.length; ch++) out[ch][i] = this.held[ch];",
+  "      this.phase += inc;",
+  "    }",
+  "    return true;",
+  "  }",
+  "}",
+  "registerProcessor('character-engine-hold', CharHold);"
+].join("\n");
+
+function registerWorklet(c) {
+  if (!(c.audioWorklet && window.AudioWorkletNode)) return Promise.resolve(false);
+  const viaBlob = () => {
+    try {
+      const url = URL.createObjectURL(new Blob([WORKLET_SRC], { type: "application/javascript" }));
+      return c.audioWorklet.addModule(url).then(() => { URL.revokeObjectURL(url); return true; })
+        .catch(() => { try { URL.revokeObjectURL(url); } catch (e) {} return false; });
+    } catch (e) { return Promise.resolve(false); }
+  };
+  const viaData = () => {
+    try {
+      const dataUrl = "data:application/javascript;charset=utf-8," + encodeURIComponent(WORKLET_SRC);
+      return c.audioWorklet.addModule(dataUrl).then(() => true).catch(() => false);
+    } catch (e) { return Promise.resolve(false); }
+  };
+  return viaData().then(ok => ok ? true : viaBlob());
+}
+
+function makeNoise(c) {
+  const len = Math.floor(c.sampleRate * 2);
+  const b = c.createBuffer(1, len, c.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  return b;
+}
+
+/* ---------------- stage ---------------- */
+function bq(c, type, f, q, g) {
+  const b = c.createBiquadFilter(); b.type = type;
+  b.frequency.value = f; if (q != null) b.Q.value = q; if (g != null) b.gain.value = g;
+  return b;
+}
+
+function buildStage(c, idx, nb) {
+  const S = { c, idx, extras: [], holdMode: "none", hold: null, sp: null };
+  S.input = c.createGain();
+  S.output = c.createGain();
+  S.dry = c.createGain();
+  S.wet = c.createGain();
+  S.input.connect(S.dry); S.dry.connect(S.output);
+  S.wet.connect(S.output);
+
+  // wet chain nodes
+  S.pre = c.createGain();          // drive into shaper
+  S.shaper = c.createWaveShaper(); S.shaper.oversample = "2x";
+  S.post = c.createGain();         // level compensation after drive
+  S.holdIn = c.createGain();
+  S.holdOut = c.createGain();
+  S.quant = c.createWaveShaper();
+  S.tone = c.createGain();         // machine tone section entry
+  S.toneOut = c.createGain();
+  S.userFilter = bq(c, "lowpass", 11000, 0.8);
+  S.dc = bq(c, "highpass", 20, 0.7);
+
+  S.input.connect(S.pre); S.pre.connect(S.shaper); S.shaper.connect(S.post); S.post.connect(S.holdIn);
+  S.holdIn.connect(S.holdOut); // replaced when hold processor is available
+  S.holdOut.connect(S.quant); S.quant.connect(S.tone);
+  S.toneOut.connect(S.userFilter); S.userFilter.connect(S.dc); S.dc.connect(S.wet);
+
+  // --- machine tone sections (all built, routed per machine) ---
+  // SP-1200: warm SSM2044-ish resonant lowpass + low bump
+  S.spLp = bq(c, "lowpass", 9500, 1.4);
+  S.spBump = bq(c, "lowshelf", 120, 0.7, 2.5);
+  S.spLp.connect(S.spBump);
+
+  // S950: bright midrange + comb + ring mod
+  S.s9Mid = bq(c, "peaking", 2600, 1.1, 4);
+  S.s9Hi = bq(c, "highshelf", 6000, 0.7, 2);
+  S.s9Comb = c.createDelay(0.05); S.s9Comb.delayTime.value = 0.0013;
+  S.s9Fb = c.createGain(); S.s9Fb.gain.value = 0.35;
+  S.s9CombOut = c.createGain();
+  S.s9Ring = c.createGain(); S.s9Ring.gain.value = 0.9;
+  S.s9RingOsc = c.createOscillator(); S.s9RingOsc.type = "sine"; S.s9RingOsc.frequency.value = 63;
+  S.s9RingDepth = c.createGain(); S.s9RingDepth.gain.value = 0.1;
+  S.s9RingOsc.connect(S.s9RingDepth); S.s9RingDepth.connect(S.s9Ring.gain);
+  S.s9RingOsc.start();
+  S.s9Mid.connect(S.s9Hi); S.s9Hi.connect(S.s9CombOut); S.s9Hi.connect(S.s9Comb);
+  S.s9Comb.connect(S.s9Fb); S.s9Fb.connect(S.s9Comb); S.s9Comb.connect(S.s9CombOut);
+  S.s9CombOut.connect(S.s9Ring);
+
+  // MPC: transient snap + low-mid bump + bus glue
+  S.mpcSnap = c.createWaveShaper(); S.mpcSnap.curve = transientCurve();
+  S.mpcPres = bq(c, "peaking", 2200, 1.0, 3);
+  S.mpcBump = bq(c, "peaking", 180, 0.9, 3.5);
+  S.mpcGlue = c.createDynamicsCompressor();
+  S.mpcGlue.threshold.value = -20; S.mpcGlue.ratio.value = 4; S.mpcGlue.attack.value = 0.01; S.mpcGlue.release.value = 0.12; S.mpcGlue.knee.value = 6;
+  S.mpcSnap.connect(S.mpcPres); S.mpcPres.connect(S.mpcBump); S.mpcBump.connect(S.mpcGlue);
+
+  // TR-808: sub resonance, asymmetric clip, top rolloff
+  S.k8Sub = bq(c, "peaking", 55, 2.2, 7);
+  S.k8Clip = c.createWaveShaper(); S.k8Clip.oversample = "2x"; S.k8Clip.curve = driveCurve(0.35, 1);
+  S.k8Top = bq(c, "lowpass", 8500, 0.6);
+  S.k8Sub.connect(S.k8Clip); S.k8Clip.connect(S.k8Top);
+
+  // TR-909: transient emphasis, 3.5-5.5k presence, tight drive
+  S.k9Snap = c.createWaveShaper(); S.k9Snap.curve = transientCurve();
+  S.k9Pres = bq(c, "peaking", 4500, 0.9, 5);
+  S.k9Drive = c.createWaveShaper(); S.k9Drive.oversample = "2x"; S.k9Drive.curve = driveCurve(0.3, 0.2);
+  S.k9Snap.connect(S.k9Pres); S.k9Pres.connect(S.k9Drive);
+
+  // LinnDrum: mid-forward, woody resonance, 80s comp
+  S.lnMid = bq(c, "peaking", 1100, 1.0, 4);
+  S.lnWood = bq(c, "peaking", 420, 3.5, 3);
+  S.lnLow = bq(c, "highpass", 60, 0.7);
+  S.lnComp = c.createDynamicsCompressor();
+  S.lnComp.threshold.value = -24; S.lnComp.ratio.value = 6; S.lnComp.attack.value = 0.002; S.lnComp.release.value = 0.08; S.lnComp.knee.value = 2;
+  S.lnMid.connect(S.lnWood); S.lnWood.connect(S.lnLow); S.lnLow.connect(S.lnComp);
+
+  // Fairlight: bandwidth-limited 8-bit
+  S.flLp = bq(c, "lowpass", 7000, 0.8);
+  S.flHp = bq(c, "highpass", 40, 0.7);
+  S.flLp.connect(S.flHp);
+
+  // Tape: saturation, wow & flutter delay, soft rolloff, gated hiss
+  S.tpSat = c.createWaveShaper(); S.tpSat.oversample = "2x"; S.tpSat.curve = driveCurve(0.4, 1);
+  S.tpDelay = c.createDelay(0.1); S.tpDelay.delayTime.value = 0.012;
+  S.tpWow = c.createOscillator(); S.tpWow.frequency.value = 0.6;
+  S.tpWowG = c.createGain(); S.tpWowG.gain.value = 0.0012;
+  S.tpFlut = c.createOscillator(); S.tpFlut.frequency.value = 6.3;
+  S.tpFlutG = c.createGain(); S.tpFlutG.gain.value = 0.00025;
+  S.tpWow.connect(S.tpWowG); S.tpWowG.connect(S.tpDelay.delayTime);
+  S.tpFlut.connect(S.tpFlutG); S.tpFlutG.connect(S.tpDelay.delayTime);
+  S.tpWow.start(); S.tpFlut.start();
+  S.tpTop = bq(c, "lowpass", 7500, 0.5);
+  S.tpSum = c.createGain();
+  S.tpSat.connect(S.tpDelay); S.tpDelay.connect(S.tpTop); S.tpTop.connect(S.tpSum);
+  S.hiss = c.createBufferSource(); S.hiss.buffer = nb; S.hiss.loop = true;
+  S.hissHp = bq(c, "highpass", 2500, 0.7);
+  S.hissGate = c.createGain(); S.hissGate.gain.value = 0;   // opens with signal level
+  S.hissLevel = c.createGain(); S.hissLevel.gain.value = 0;  // scaled by grit, 0 unless tape
+  S.hiss.connect(S.hissHp); S.hissHp.connect(S.hissGate); S.hissGate.connect(S.hissLevel); S.hissLevel.connect(S.tpSum);
+  S.hiss.start();
+  S.env = c.createAnalyser(); S.env.fftSize = 512;
+  S.envBuf = new Float32Array(S.env.fftSize);
+
+  S.toneHeads = {
+    sp1200: [S.spLp, S.spBump], s950: [S.s9Mid, S.s9Ring], mpc: [S.mpcSnap, S.mpcGlue],
+    tr808: [S.k8Sub, S.k8Top], tr909: [S.k9Snap, S.k9Drive], linn: [S.lnMid, S.lnComp],
+    fairlight: [S.flLp, S.flHp], tape: [S.tpSat, S.tpSum]
+  };
+
+  Object.keys(S.toneHeads).forEach(k => S.toneHeads[k][1].connect(S.toneOut));
+  // hold processor: worklet preferred, ScriptProcessor fallback
+  S.attachWorkletHold = () => {
+    try {
+      const h = new AudioWorkletNode(c, "character-engine-hold", { numberOfInputs:1, numberOfOutputs:1, outputChannelCount:[2] });
+      S.holdIn.disconnect();
+      S.holdIn.connect(h); h.connect(S.holdOut);
+      if (S.sp) { try { S.sp.disconnect(); } catch (e) {} S.sp.onaudioprocess = null; S.sp = null; }
+      S.hold = h; S.holdMode = "worklet";
+      applyStage(S);
+      return true;
+    } catch (e) { return false; }
+  };
+  S.attachScriptHold = () => {
+    if (S.hold || !c.createScriptProcessor || typeof OfflineAudioContext !== "undefined" && c instanceof OfflineAudioContext) return false;
+    try {
+      const sp = c.createScriptProcessor(1024, 2, 2);
+      sp._held = [0, 0]; sp._phase = 1; sp._rate = 26040;
+      sp.onaudioprocess = ev => {
+        const ib = ev.inputBuffer, ob = ev.outputBuffer;
+        const inc = Math.min(1, sp._rate / c.sampleRate);
+        const n = ob.length;
+        for (let i = 0; i < n; i++) {
+          if (sp._phase >= 1) {
+            sp._phase -= 1;
+            for (let ch = 0; ch < ob.numberOfChannels; ch++) {
+              const src = ib.numberOfChannels ? ib.getChannelData(Math.min(ch, ib.numberOfChannels - 1)) : null;
+              sp._held[ch] = src ? src[i] : 0;
+            }
+          }
+          for (let ch = 0; ch < ob.numberOfChannels; ch++) ob.getChannelData(ch)[i] = sp._held[ch] || 0;
+          sp._phase += inc;
+        }
+      };
+      S.holdIn.disconnect();
+      S.holdIn.connect(sp); sp.connect(S.holdOut);
+      S.sink = c.createGain(); S.sink.gain.value = 0; sp.connect(S.sink); S.sink.connect(c.destination);
+      S.sp = sp; S.holdMode = "script";
+      applyStage(S);
+      return true;
+    } catch (e) { return false; }
+  };
+  return S;
+}
+
+function stageRate(p) {
+  const m = MACHINES[p.machine];
+  const g = p.grit / 100;
+  if (p.machine === "sp1200") return 26040 / (1 + g * 1.2) / (p.rpm45 ? 1.35 : 1);
+  if (p.machine === "s950") return 30000 / (1 + g * 3.0);
+  if (p.machine === "fairlight") return 16000 / (1 + g * 1.5);
+  if (m.rate > 0) return m.rate / (1 + g * 1.5);
+  // analog / tape machines: grit introduces mild lo-fi rate reduction
+  return 48000 / (1 + g * 0.8);
+}
+function stageBits(p) {
+  const g = p.grit / 100;
+  switch (p.machine) {
+    case "sp1200": case "s950": case "mpc": return 12 - g * 4;
+    case "linn": return 8 - g * 2;
+    case "fairlight": return 8 - g * 3;
+    case "tape": return 16 - g * 5;
+    default: return 16 - g * 4;
+  }
+}
+
+function applyStage(S) {
+  const p = state.stages[S.idx];
+  const c = S.c, t = c.currentTime;
+  const m = p.machine, g = p.grit / 100, d = p.drive / 100;
+
+  // routing of tone section
+  try { S.tone.disconnect(); } catch (e) {}
+  const head = S.toneHeads[m];
+  S.tone.connect(head[0]);
+
+  // drive -> shaper
+  const driveAmt = clamp(d * (m === "tr808" || m === "tape" ? 1 : 0.85), 0, 1);
+  const asym = (m === "tr808" || m === "tape") ? 1 : (m === "tr909" ? 0.3 : 0.5);
+  S.shaper.curve = driveCurve(driveAmt, asym);
+  S.pre.gain.setTargetAtTime(1 + d * 2.5, t, 0.01);
+  S.post.gain.setTargetAtTime(1 / (1 + d * 1.1), t, 0.01);
+
+  // bit crunch
+  S.quant.curve = quantCurve(stageBits(p));
+  const rate = stageRate(p);
+  if (S.hold && S.hold.parameters) { try { S.hold.parameters.get("rate").setTargetAtTime(rate, t, 0.01); } catch (e) {} }
+  if (S.sp) S.sp._rate = rate;
+
+  // machine-specific grit scaling
+  if (m === "s950") { S.s9Mid.gain.setTargetAtTime(2 + g * 5, t, 0.02); S.s9RingDepth.gain.setTargetAtTime(0.04 + g * 0.16, t, 0.02); S.s9Fb.gain.setTargetAtTime(0.2 + g * 0.35, t, 0.02); }
+  if (m === "sp1200") { S.spLp.frequency.setTargetAtTime(p.rpm45 ? 6500 : 9500, t, 0.02); }
+  if (m === "tape") {
+    S.tpWowG.gain.setTargetAtTime(0.0004 + g * 0.0022, t, 0.05);
+    S.tpFlutG.gain.setTargetAtTime(0.0001 + g * 0.0005, t, 0.05);
+    S.hissLevel.gain.setTargetAtTime(0.004 + g * 0.012, t, 0.05);
+  } else {
+    S.hissLevel.gain.setTargetAtTime(0, t, 0.02);
+  }
+
+  // user filter
+  S.userFilter.frequency.setTargetAtTime(clamp(p.cutoff, 200, 16000), t, 0.01);
+  S.userFilter.Q.setTargetAtTime(0.5 + (p.res / 100) * 14, t, 0.01);
+
+  // bypass + wet/dry
+  const wetAmt = p.bypass ? 0 : p.mix / 100;
+  S.wet.gain.setTargetAtTime(wetAmt, t, 0.01);
+  S.dry.gain.setTargetAtTime(p.bypass ? 1 : Math.cos(wetAmt * Math.PI / 2), t, 0.01);
+}
+
+function pitchFactor() {
+  let f = 1;
+  state.stages.forEach(p => { if (p.machine === "sp1200" && p.rpm45 && !p.bypass) f *= PITCH_45; });
+  return f;
+}
+
+/* ---------------- engine ---------------- */
+function buildEngine(c, nb) {
+  const E = { c, stages: [] };
+  E.input = c.createGain(); E.input.gain.value = 0.9;
+  E.stages = [buildStage(c, 0, nb), buildStage(c, 1, nb)];
+  E.input.connect(E.stages[0].input);
+  E.stages[0].output.connect(E.stages[1].input);
+
+  E.comp = c.createDynamicsCompressor();
+  E.makeup = c.createGain();
+  E.limiter = c.createWaveShaper(); E.limiter.curve = limiterCurve(); E.limiter.oversample = "2x";
+  E.master = c.createGain();
+  E.stages[1].output.connect(E.comp);
+  E.comp.connect(E.makeup); E.makeup.connect(E.limiter); E.limiter.connect(E.master);
+  E.master.connect(c.destination);
+
+  E.analyser = null;
+  if (c.createAnalyser && !(typeof OfflineAudioContext !== "undefined" && c instanceof OfflineAudioContext)) {
+    E.analyser = c.createAnalyser(); E.analyser.fftSize = 2048;
+    E.master.connect(E.analyser);
+  }
+  E.stages.forEach(applyStage);
+  applyComp(E);
+  E.master.gain.value = masterLevel();
+  return E;
+}
+
+function applyComp(E) {
+  const a = state.comp / 100, t = E.c.currentTime;
+  E.comp.threshold.setTargetAtTime(-6 - a * 36, t, 0.02);
+  E.comp.ratio.setTargetAtTime(1 + a * 15, t, 0.02);
+  E.comp.knee.setTargetAtTime(12 - a * 10, t, 0.02);
+  E.comp.attack.setTargetAtTime(0.012 - a * 0.009, t, 0.02);
+  E.comp.release.setTargetAtTime(0.25 - a * 0.15, t, 0.02);
+  E.makeup.gain.setTargetAtTime(1 + a * 1.6, t, 0.02);
+}
+function masterLevel() { return (state.muted || state.deskMuted) ? 0 : Math.pow(state.vol / 100, 1.5); }
+function applyMaster() {
+  if (!eng) return;
+  const t = ctx.currentTime;
+  eng.master.gain.cancelScheduledValues(t);
+  eng.master.gain.setTargetAtTime(masterLevel(), t, 0.01);
+}
+
+function ensureAudio() {
+  if (ctx) { if (ctx.state === "suspended") ctx.resume().catch(() => {}); return ctx; }
+  if (!AC) { status("Web Audio isn't supported in this browser.", true); return null; }
+  ctx = new AC();
+  noiseBuf = makeNoise(ctx);
+  eng = buildEngine(ctx, noiseBuf);
+  registerWorklet(ctx).then(ok => {
+    if (ok) eng.stages.forEach(S => S.attachWorkletHold());
+    else eng.stages.forEach(S => S.attachScriptHold());
+  });
+  // fallback if worklet never resolves quickly
+  setTimeout(() => { if (eng) eng.stages.forEach(S => { if (S.holdMode === "none") S.attachScriptHold(); }); }, 1500);
+  startVisuals();
+  return ctx;
+}
+
+/* ---------------- demo break sequencer ---------------- */
+function midiHz(n) { return 440 * Math.pow(2, (n - 69) / 12); }
+function track(node, t, dur) { demoVoices.push({ node, end: t + dur + 0.1 }); }
+
+function dKick(t, pf) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = "sine";
+  o.frequency.setValueAtTime(150 * pf, t);
+  o.frequency.exponentialRampToValueAtTime(45 * pf, t + 0.12);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.95, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+  o.connect(g); g.connect(eng.input);
+  o.start(t); o.stop(t + 0.42); track(o, t, 0.42);
+}
+function noiseHit(t, dur, type, freq, q, level, pf) {
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+  const f = bq(ctx, type, freq * pf, q);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(level, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(eng.input);
+  s.start(t); s.stop(t + dur + 0.02); track(s, t, dur);
+}
+function dSnare(t, pf) {
+  noiseHit(t, 0.18, "bandpass", 1800, 0.8, 0.55, pf);
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = "triangle"; o.frequency.setValueAtTime(190 * pf, t); o.frequency.exponentialRampToValueAtTime(140 * pf, t + 0.08);
+  g.gain.setValueAtTime(0.45, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+  o.connect(g); g.connect(eng.input); o.start(t); o.stop(t + 0.14); track(o, t, 0.14);
+}
+function dBass(t, midi, dur, pf) {
+  const o = ctx.createOscillator(), f = bq(ctx, "lowpass", 600 * pf, 3), g = ctx.createGain();
+  o.type = "sawtooth"; o.frequency.value = midiHz(midi) * pf;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.32, t + 0.01);
+  g.gain.setTargetAtTime(0.18, t + 0.05, 0.1);
+  g.gain.setTargetAtTime(0.0001, t + dur, 0.03);
+  o.connect(f); f.connect(g); g.connect(eng.input);
+  o.start(t); o.stop(t + dur + 0.2); track(o, t, dur + 0.2);
+}
+function dChord(t, notes, dur, pf) {
+  notes.forEach(n => {
+    [-6, 6].forEach(cents => {
+      const o = ctx.createOscillator(), f = bq(ctx, "lowpass", 1800 * pf, 1), g = ctx.createGain();
+      o.type = "sawtooth"; o.frequency.value = midiHz(n) * pf; o.detune.value = cents;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.07, t + 0.02);
+      g.gain.setTargetAtTime(0.0001, t + dur * 0.8, 0.08);
+      o.connect(f); f.connect(g); g.connect(eng.input);
+      o.start(t); o.stop(t + dur + 0.3); track(o, t, dur + 0.3);
+    });
+  });
+}
+
+function scheduleDemoStep(step, t, stepDur) {
+  const P = PATTERNS[state.pattern], n = P.steps;
+  const i = step % n;
+  const pf = pitchFactor();
+  if (P.kick[i]) dKick(t, pf);
+  if (P.snare[i]) dSnare(t, pf);
+  if (P.clap && P.clap[i]) noiseHit(t, 0.14, "bandpass", 1200, 1.2, 0.35, pf);
+  if (P.hat[i]) noiseHit(t, 0.045, "highpass", 7500, 0.7, i % 2 ? 0.12 : 0.2, pf);
+  if (P.open && P.open[i]) noiseHit(t, 0.22, "highpass", 6500, 0.7, 0.16, pf);
+  if (P.bass[i]) dBass(t, P.bass[i], stepDur * 1.6, pf);
+  const bar = Math.floor(step / n);
+  if (i === 0 && P.chord[bar % 2]) dChord(t, P.chord[bar % 2], stepDur * n * 0.9, pf);
+  if (i === 8 && state.pattern === "boombap" && P.chord[1] === null && bar % 2 === 1) dChord(t, [53, 57, 60], stepDur * 6, pf);
+}
+function demoTick() {
+  if (!state.demoPlaying || !ctx) return;
+  const P = PATTERNS[state.pattern];
+  while (demoNextTime < ctx.currentTime + 0.12) {
+    const stepDur = 60 / state.bpm / 4 / pitchFactor();
+    let t = demoNextTime;
+    const inBeat = demoStep % 4;
+    if (P.swing !== 0.5 && (inBeat === 1 || inBeat === 3)) t += (P.swing - 0.5) * 2 * stepDur;
+    if (P.swing !== 0.5 && (inBeat === 0 || inBeat === 2)) t -= 0; 
+    scheduleDemoStep(demoStep, Math.max(t, ctx.currentTime), stepDur);
+    demoNextTime += stepDur;
+    demoStep++;
+  }
+  const now = ctx.currentTime;
+  demoVoices = demoVoices.filter(v => v.end > now);
+}
+function startDemo() {
+  if (!ensureAudio()) return;
+  stopFile(true);
+  state.demoPlaying = true;
+  demoStep = 0;
+  demoNextTime = ctx.currentTime + 0.06;
+  if (demoTimer) clearInterval(demoTimer);
+  demoTimer = setInterval(demoTick, 25);
+  demoTick();
+  updateTransportUI();
+}
+function stopDemo() {
+  state.demoPlaying = false;
+  if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+  if (ctx) {
+    const now = ctx.currentTime;
+    demoVoices.forEach(v => { try { v.node.stop(now + 0.03); } catch (e) {} });
+  }
+  demoVoices = [];
+  updateTransportUI();
+}
+
+/* ---------------- file source ---------------- */
+function fmtTime(s) { if (!isFinite(s)) return "--"; const m = Math.floor(s / 60), r = s - m * 60; return m + ":" + (r < 10 ? "0" : "") + r.toFixed(1); }
+async function loadFile(file) {
+  if (!file) return;
+  if (!ensureAudio()) return;
+  status("Loading " + file.name + "\u2026");
+  try {
+    const ab = await file.arrayBuffer();
+    const buf = await new Promise((res, rej) => {
+      const p = ctx.decodeAudioData(ab, res, rej);
+      if (p && p.then) p.then(res, rej);
+    });
+    stopFile(true);
+    fileBuffer = buf;
+    state.fileName = file.name; state.fileDur = buf.duration;
+    fileOffset = 0;
+    $("fileInfo").textContent = file.name + " \u00b7 " + fmtTime(buf.duration) + " \u00b7 " + buf.numberOfChannels + " ch \u00b7 " + buf.sampleRate + " Hz";
+    $("filePlay").disabled = false; $("fileStop").disabled = false;
+    status("Loaded " + file.name);
+    if (state.source === "file") playFile();
+  } catch (e) {
+    status("Couldn't decode " + file.name + ". Try a WAV, MP3 or OGG file.", true);
+  }
+}
+function playFile(offset) {
+  if (!fileBuffer || !ensureAudio()) { if (!fileBuffer) status("Choose or drop an audio file first.", true); return; }
+  stopDemo();
+  stopFile(true);
+  const src = ctx.createBufferSource();
+  src.buffer = fileBuffer;
+  src.loop = state.fileLoop;
+  src.playbackRate.value = pitchFactor();
+  src.connect(eng.input);
+  const off = clamp(offset != null ? offset : 0, 0, Math.max(0, fileBuffer.duration - 0.01));
+  src.start(0, off);
+  fileStartedAt = ctx.currentTime - off / pitchFactor();
+  fileSrc = src;
+  state.filePlaying = true;
+  src.onended = () => { if (fileSrc === src && !src.loop) { state.filePlaying = false; fileSrc = null; fileOffset = 0; updateTransportUI(); } };
+  updateTransportUI();
+}
+function stopFile(silent) {
+  if (fileSrc) {
+    const s = fileSrc; fileSrc = null;
+    s.onended = null;
+    if (fileBuffer) fileOffset = ((ctx.currentTime - fileStartedAt) * s.playbackRate.value) % fileBuffer.duration;
+    try { s.stop(); } catch (e) {}
+    try { s.disconnect(); } catch (e) {}
+  }
+  state.filePlaying = false;
+  if (!silent) updateTransportUI();
+}
+function refreshRates() {
+  const pf = pitchFactor();
+  if (fileSrc) {
+    // keep position continuous when rate changes
+    const pos = (ctx.currentTime - fileStartedAt) * fileSrc.playbackRate.value;
+    fileSrc.playbackRate.setTargetAtTime(pf, ctx.currentTime, 0.02);
+    fileStartedAt = ctx.currentTime - pos / pf;
+  }
+}
+
+/* ---------------- mic source ---------------- */
+function micError(err) {
+  const name = err && err.name;
+  if (!window.isSecureContext || location.protocol === "file:") return "Microphone access needs a secure page (HTTPS, like GitHub Pages) or localhost. Open the hosted version to sample from your mic.";
+  if (name === "NotAllowedError" || name === "SecurityError") return "Microphone permission was denied. Allow mic access in the browser's site settings and try again.";
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "No microphone was found. Connect one and try again.";
+  return "Couldn't start the microphone" + (name ? " (" + name + ")" : "") + ".";
+}
+async function enableMic() {
+  if (state.micOn) { disableMic(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { status(micError(null), true); return; }
+  if (!ensureAudio()) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+    micStream = stream;
+    micSrc = ctx.createMediaStreamSource(stream);
+    micAnalyser = ctx.createAnalyser(); micAnalyser.fftSize = 1024;
+    micSink = ctx.createGain(); micSink.gain.value = 0;
+    micSrc.connect(micAnalyser);
+    micSrc.connect(micSink); micSink.connect(eng.input);
+    stream.getAudioTracks().forEach(tr => tr.addEventListener("ended", () => disableMic()));
+    state.micOn = true;
+    applyMonitor();
+    $("micBtn").textContent = "Disable Microphone";
+    $("micBtn").classList.add("active");
+    status("Microphone live" + (state.monitor ? "" : " \u00b7 Monitor is off"));
+  } catch (e) {
+    status(micError(e), true);
+  }
+}
+function disableMic() {
+  if (micStream) micStream.getTracks().forEach(tr => tr.stop());
+  [micSrc, micSink, micAnalyser].forEach(n => { if (n) try { n.disconnect(); } catch (e) {} });
+  micStream = micSrc = micSink = micAnalyser = null;
+  state.micOn = false;
+  $("micBtn").textContent = "Enable Microphone";
+  $("micBtn").classList.remove("active");
+  $("micBar").style.width = "0%";
+  status("Microphone off");
+}
+function applyMonitor() {
+  if (!micSink || !ctx) return;
+  const on = state.monitor && state.source === "mic";
+  micSink.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.02);
+}
+
+/* ---------------- source selection ---------------- */
+function setSource(src) {
+  if (src === state.source) return;
+  stopDemo(); stopFile();
+  state.source = src;
+  ["demo", "file", "mic"].forEach(s => {
+    $("pane" + s[0].toUpperCase() + s.slice(1)).classList.toggle("show", s === src);
+  });
+  document.querySelectorAll("#srcTabs button").forEach(b => b.classList.toggle("active", b.dataset.src === src));
+  applyMonitor();
+  updateFlow();
+}
+
+/* ---------------- UI: stages ---------------- */
+const stageUI = [{}, {}];
+function cutoffToSlider(f) { return Math.round(1000 * Math.log(f / 200) / Math.log(16000 / 200)); }
+function sliderToCutoff(v) { return 200 * Math.pow(16000 / 200, v / 1000); }
+function fmtHz(f) { return f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 1 : 2) + " kHz" : Math.round(f) + " Hz"; }
+
+function buildStageUI(idx) {
+  const letter = idx === 0 ? "A" : "B";
+  const host = $("stage" + letter);
+  const opts = MACHINE_IDS.map(id => '<option value="' + id + '">' + MACHINES[id].name + '</option>').join("");
+  host.innerHTML =
+    '<div class="stagehead"><h2>STAGE ' + letter + '</h2><button class="byp">Bypass</button></div>' +
+    '<select class="mach" aria-label="Stage ' + letter + ' machine">' + opts + '</select>' +
+    '<div class="mdesc"></div>' +
+    '<div class="controls">' +
+    '<div class="ctl"><label>DRIVE</label><input type="range" class="drive" min="0" max="100" step="1"><span class="val driveV"></span></div>' +
+    '<div class="ctl"><label>GRIT / BITS</label><input type="range" class="grit" min="0" max="100" step="1"><span class="val gritV"></span></div>' +
+    '<div class="ctl"><label>CUTOFF</label><input type="range" class="cut" min="0" max="1000" step="1"><span class="val cutV"></span></div>' +
+    '<div class="ctl"><label>RESONANCE</label><input type="range" class="res" min="0" max="100" step="1"><span class="val resV"></span></div>' +
+    '<div class="ctl"><label>MIX WET/DRY</label><input type="range" class="mix" min="0" max="100" step="1"><span class="val mixV"></span></div>' +
+    '</div>' +
+    '<div class="rpmrow"><button class="rpm">45 RPM Pitch-Down: Off</button></div>';
+  const q = sel => host.querySelector(sel);
+  const ui = stageUI[idx] = { host, byp: q(".byp"), mach: q(".mach"), desc: q(".mdesc"), drive: q(".drive"), grit: q(".grit"), cut: q(".cut"), res: q(".res"), mix: q(".mix"), rpm: q(".rpm"), rpmrow: q(".rpmrow") };
+  const changed = () => { if (eng) applyStage(eng.stages[idx]); refreshRates(); updateStageUI(idx); updateFlow(); clearChainActive(); };
+  ui.mach.addEventListener("change", () => { state.stages[idx].machine = ui.mach.value; changed(); });
+  ui.byp.addEventListener("click", () => { state.stages[idx].bypass = !state.stages[idx].bypass; changed(); });
+  ui.drive.addEventListener("input", () => { state.stages[idx].drive = Number(ui.drive.value); changed(); });
+  ui.grit.addEventListener("input", () => { state.stages[idx].grit = Number(ui.grit.value); changed(); });
+  ui.cut.addEventListener("input", () => { state.stages[idx].cutoff = sliderToCutoff(Number(ui.cut.value)); changed(); });
+  ui.res.addEventListener("input", () => { state.stages[idx].res = Number(ui.res.value); changed(); });
+  ui.mix.addEventListener("input", () => { state.stages[idx].mix = Number(ui.mix.value); changed(); });
+  ui.rpm.addEventListener("click", () => { state.stages[idx].rpm45 = !state.stages[idx].rpm45; changed(); status(state.stages[idx].rpm45 ? "45 RPM pitch-down on: demo / file play ~5 semitones lower and slower" : "45 RPM pitch-down off"); });
+}
+function updateStageUI(idx) {
+  const p = state.stages[idx], ui = stageUI[idx];
+  ui.mach.value = p.machine;
+  ui.desc.textContent = MACHINES[p.machine].desc;
+  ui.byp.classList.toggle("active", p.bypass);
+  ui.byp.textContent = p.bypass ? "Bypassed" : "Bypass";
+  ui.drive.value = p.drive; ui.host.querySelector(".driveV").textContent = Math.round(p.drive) + "%";
+  ui.grit.value = p.grit; ui.host.querySelector(".gritV").textContent = Math.round(p.grit) + "% \u00b7 " + stageBits(p).toFixed(1) + "-bit";
+  ui.cut.value = cutoffToSlider(p.cutoff); ui.host.querySelector(".cutV").textContent = fmtHz(p.cutoff);
+  ui.res.value = p.res; ui.host.querySelector(".resV").textContent = Math.round(p.res) + "%";
+  ui.mix.value = p.mix; ui.host.querySelector(".mixV").textContent = Math.round(p.mix) + "%";
+  ui.rpmrow.classList.toggle("hidden", p.machine !== "sp1200");
+  ui.rpm.classList.toggle("active", p.rpm45);
+  ui.rpm.textContent = "45 RPM Pitch-Down: " + (p.rpm45 ? "On" : "Off");
+  ui.host.style.opacity = p.bypass ? "0.7" : "1";
+}
+
+function srcLabel() { return state.source === "demo" ? "DEMO BREAK" : state.source === "file" ? "AUDIO FILE" : "LIVE MIC"; }
+function updateFlow() {
+  const f = $("flow");
+  const node = (txt, cls, small) => '<div class="fnode ' + (cls || "") + '">' + (small ? '<small>' + small + '</small>' : '') + txt + '</div>';
+  const arrow = '<span class="farrow">&rarr;</span>';
+  const st = i => { const p = state.stages[i]; return node(MACHINES[p.machine].name + (p.machine === "sp1200" && p.rpm45 ? " (45 RPM)" : ""), "stage" + (p.bypass ? " byp" : ""), "STAGE " + (i ? "B" : "A") + (p.bypass ? " \u00b7 BYPASS" : "")); };
+  f.innerHTML = node(srcLabel(), "", "SOURCE") + arrow + st(0) + arrow + st(1) + arrow + node("COMP") + arrow + node("OUT");
+}
+function updateTransportUI() {
+  $("demoPlay").classList.toggle("active", state.demoPlaying);
+  $("filePlay").classList.toggle("active", state.filePlaying);
+}
+function clearChainActive() { document.querySelectorAll(".chain").forEach(b => b.classList.remove("active")); }
+function syncChainActive() {
+  document.querySelectorAll(".chain").forEach(b => {
+    const pr = CHAIN_PRESETS[b.dataset.chain];
+    b.classList.toggle("active", pr[0] === state.stages[0].machine && pr[1] === state.stages[1].machine);
+  });
+}
+function applyChainPreset(key) {
+  const pr = CHAIN_PRESETS[key]; if (!pr) return;
+  state.stages[0].machine = pr[0]; state.stages[1].machine = pr[1];
+  state.stages[0].bypass = false; state.stages[1].bypass = false;
+  [0, 1].forEach(i => { if (eng) applyStage(eng.stages[i]); updateStageUI(i); });
+  refreshRates(); updateFlow(); syncChainActive();
+  status("Chain: " + MACHINES[pr[0]].name + " \u2192 " + MACHINES[pr[1]].name);
+}
+function swapStages() {
+  const a = state.stages[0]; state.stages[0] = state.stages[1]; state.stages[1] = a;
+  [0, 1].forEach(i => { if (eng) applyStage(eng.stages[i]); updateStageUI(i); });
+  refreshRates(); updateFlow(); syncChainActive();
+  status("Swapped: " + MACHINES[state.stages[0].machine].name + " \u2192 " + MACHINES[state.stages[1].machine].name);
+}
+
+/* ---------------- visuals ---------------- */
+let scopeBuf = null, micBuf = null;
+function startVisuals() {
+  const cv = $("scope"), g = cv.getContext("2d");
+  const draw = () => {
+    requestAnimationFrame(draw);
+    if (!eng) return;
+    const w = cv.width, h = cv.height;
+    g.fillStyle = "#16213e"; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#2a3558"; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+    if (eng.analyser) {
+      if (!scopeBuf || scopeBuf.length !== eng.analyser.fftSize) scopeBuf = new Float32Array(eng.analyser.fftSize);
+      eng.analyser.getFloatTimeDomainData(scopeBuf);
+      g.strokeStyle = "#c9a227"; g.lineWidth = 2; g.beginPath();
+      const n = scopeBuf.length;
+      for (let i = 0; i < n; i++) {
+        const x = i / (n - 1) * w, y = h / 2 - clamp(scopeBuf[i], -1, 1) * (h / 2 - 4);
+        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    // GR meter
+    const red = eng.comp.reduction;
+    const gr = Math.abs(typeof red === "number" ? red : (red && red.value) || 0);
+    $("grBar").style.width = clamp(gr / 24 * 100, 0, 100) + "%";
+    $("grVal").textContent = (-gr).toFixed(1) + " dB";
+    // mic meter
+    if (micAnalyser) {
+      if (!micBuf || micBuf.length !== micAnalyser.fftSize) micBuf = new Float32Array(micAnalyser.fftSize);
+      micAnalyser.getFloatTimeDomainData(micBuf);
+      let sum = 0; for (let i = 0; i < micBuf.length; i++) sum += micBuf[i] * micBuf[i];
+      const rms = Math.sqrt(sum / micBuf.length);
+      const db = 20 * Math.log10(rms + 1e-9);
+      $("micBar").style.width = clamp((db + 60) / 60 * 100, 0, 100) + "%";
+    }
+    // tape gated hiss: follow stage output level
+    eng.stages.forEach(S => {
+      if (state.stages[S.idx].machine !== "tape") return;
+      S.env.getFloatTimeDomainData(S.envBuf);
+      let sum = 0; for (let i = 0; i < S.envBuf.length; i++) sum += S.envBuf[i] * S.envBuf[i];
+      const rms = Math.sqrt(sum / S.envBuf.length);
+      const open = clamp(rms * 6, 0, 1);
+      S.hissGate.gain.setTargetAtTime(open, ctx.currentTime, open > S.hissGate.gain.value ? 0.01 : 0.15);
+    });
+  };
+  // tape envelope tap
+  eng.stages.forEach(S => { try { S.dc.connect(S.env); } catch (e) {} });
+  requestAnimationFrame(draw);
+}
+
+/* ---------------- offline rendering (for verification) ---------------- */
+async function renderOfflineChain(machines, seconds, sr) {
+  seconds = seconds || 2; sr = sr || 44100;
+  const oc = new OAC(2, Math.floor(sr * seconds), sr);
+  const nb = makeNoise(oc);
+  const saved = JSON.parse(JSON.stringify(state.stages));
+  if (machines) { state.stages[0].machine = machines[0]; state.stages[1].machine = machines[1]; state.stages[0].bypass = false; state.stages[1].bypass = false; }
+  const E = buildEngine(oc, nb);
+  let holdOk = false;
+  try { holdOk = await registerWorklet(oc); } catch (e) { holdOk = false; }
+  if (holdOk) E.stages.forEach(S => S.attachWorkletHold());
+  E.stages.forEach(applyStage);
+  // test signal: kick-ish sine bursts + noise + a chord
+  const len = Math.floor(sr * seconds);
+  const buf = oc.createBuffer(1, len, sr);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    const t = i / sr, beat = t % 0.5;
+    const kick = Math.sin(2 * Math.PI * (50 + 100 * Math.exp(-beat * 30)) * beat) * Math.exp(-beat * 8) * 0.8;
+    const hat = (Math.random() * 2 - 1) * Math.exp(-((t + 0.25) % 0.25) * 60) * 0.25;
+    const chord = 0.12 * (Math.sin(2 * Math.PI * 220 * t) + Math.sin(2 * Math.PI * 261.63 * t) + Math.sin(2 * Math.PI * 329.63 * t));
+    d[i] = kick + hat + chord;
+  }
+  const src = oc.createBufferSource(); src.buffer = buf; src.connect(E.input); src.start(0);
+  const out = await oc.startRendering();
+  state.stages = saved;
+  let peak = 0, sum = 0, bad = 0, count = 0;
+  for (let ch = 0; ch < out.numberOfChannels; ch++) {
+    const x = out.getChannelData(ch);
+    for (let i = 0; i < x.length; i++) { const v = x[i]; if (!isFinite(v)) { bad++; continue; } peak = Math.max(peak, Math.abs(v)); sum += v * v; count++; }
+  }
+  return { machines: machines || [saved[0].machine, saved[1].machine], peak, rms: Math.sqrt(sum / Math.max(1, count)), nonFinite: bad, hold: E.stages.map(S => S.holdMode) };
+}
+
+/* ---------------- wiring ---------------- */
+buildStageUI(0); buildStageUI(1);
+updateStageUI(0); updateStageUI(1);
+updateFlow();
+
+document.querySelectorAll("#srcTabs button").forEach(b => b.addEventListener("click", () => setSource(b.dataset.src)));
+$("demoPlay").addEventListener("click", () => { startDemo(); status("Demo break playing \u00b7 " + Math.round(state.bpm) + " BPM"); });
+$("demoStop").addEventListener("click", () => { stopDemo(); status("Stopped"); });
+$("tempo").addEventListener("input", () => { state.bpm = clamp(Number($("tempo").value) || 90, 40, 300); $("tempoV").textContent = Math.round(state.bpm) + " BPM"; });
+document.querySelectorAll(".pat").forEach(b => b.addEventListener("click", () => {
+  state.pattern = b.dataset.pat;
+  document.querySelectorAll(".pat").forEach(x => x.classList.toggle("active", x === b));
+  state.bpm = PATTERNS[state.pattern].bpm; $("tempo").value = state.bpm; $("tempoV").textContent = state.bpm + " BPM";
+  demoStep = 0;
+}));
+
+$("filePick").addEventListener("click", () => $("fileInput").click());
+$("fileInput").addEventListener("change", () => { loadFile($("fileInput").files && $("fileInput").files[0]); $("fileInput").value = ""; });
+$("filePlay").addEventListener("click", () => playFile(fileOffset));
+$("fileStop").addEventListener("click", () => { stopFile(); fileOffset = 0; });
+$("fileLoop").addEventListener("click", () => {
+  state.fileLoop = !state.fileLoop;
+  if (fileSrc) fileSrc.loop = state.fileLoop;
+  $("fileLoop").classList.toggle("active", state.fileLoop);
+  $("fileLoop").textContent = "Loop: " + (state.fileLoop ? "On" : "Off");
+});
+["dragenter", "dragover"].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); $("drop").classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === "drop" || e.target === document.documentElement) $("drop").classList.remove("over"); }));
+document.addEventListener("drop", e => {
+  $("drop").classList.remove("over");
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) { setSource("file"); loadFile(f); }
+});
+
+$("micBtn").addEventListener("click", () => enableMic());
+$("micMonitor").addEventListener("click", () => {
+  state.monitor = !state.monitor;
+  $("micMonitor").classList.toggle("active", state.monitor);
+  $("micMonitor").textContent = "Monitor: " + (state.monitor ? "On" : "Off");
+  applyMonitor();
+  status(state.monitor ? "Monitor on \u2014 use headphones to avoid feedback" : "Monitor off");
+});
+
+document.querySelectorAll(".chain").forEach(b => b.addEventListener("click", () => applyChainPreset(b.dataset.chain)));
+$("swapBtn").addEventListener("click", swapStages);
+
+$("comp").addEventListener("input", () => { state.comp = Number($("comp").value); $("compV").textContent = state.comp + "%"; if (eng) applyComp(eng); });
+$("vol").addEventListener("input", () => { state.vol = Number($("vol").value); $("volV").textContent = state.vol + "%"; applyMaster(); });
+
+/* ---------------- Master Desk sync (postMessage) ---------------- */
+window.addEventListener("message", e => {
+  const d = e.data;
+  if (!d || typeof d !== "object" || d.source !== "master-desk") return;
+  const hasBpm = d.bpm !== undefined && d.bpm !== null && isFinite(Number(d.bpm));
+  const setBpm = () => { state.bpm = clamp(Number(d.bpm), 40, 300); $("tempo").value = state.bpm; $("tempoV").textContent = Math.round(state.bpm) + " BPM"; };
+  switch (d.action) {
+    case "play":
+      if (hasBpm) setBpm();
+      if (state.source === "file" && fileBuffer) playFile(0);
+      else if (state.source === "mic") { if (!state.monitor) { state.monitor = true; $("micMonitor").classList.add("active"); $("micMonitor").textContent = "Monitor: On"; } applyMonitor(); }
+      else startDemo();
+      status("Playing from Master Desk" + (hasBpm ? " \u00b7 " + Math.round(state.bpm) + " BPM" : ""));
+      break;
+    case "stop":
+      stopDemo(); stopFile();
+      status("Stopped by Master Desk");
+      break;
+    case "tempo":
+      if (hasBpm) { setBpm(); status("Master Desk tempo \u00b7 " + Math.round(state.bpm) + " BPM"); }
+      break;
+    case "mute":
+      state.deskMuted = !!d.muted;
+      applyMaster();
+      status(state.deskMuted ? "Muted by Master Desk" : "Unmuted by Master Desk");
+      break;
+  }
+});
+
+window.addEventListener("resize", () => { const cv = $("scope"); cv.width = Math.max(300, Math.floor(cv.clientWidth)); });
+setTimeout(() => { const cv = $("scope"); cv.width = Math.max(300, Math.floor(cv.clientWidth)); }, 0);
+
+window.__characterEngine = {
+  state, renderOfflineChain, getEng: () => eng, getCtx: () => ctx,
+  startDemo, stopDemo, playFile, stopFile, loadFile, setSource, applyChainPreset, swapStages
+};
+</script>
+</body>
+</html>
